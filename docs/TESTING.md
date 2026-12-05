@@ -1,0 +1,70 @@
+# Pruebas
+
+## Resumen (última ejecución: 5 de diciembre de 2026)
+
+| Tipo | Comando | Resultado |
+| --- | --- | --- |
+| Unitarias (Vitest) | `npm test` | 48/48 |
+| Base de datos (pgTAP) | `npm run test:db` | 48/48 |
+| Extremo a extremo (Playwright) | `npm run test:e2e` | 11/11 |
+| Tipos | `npm run typecheck` | Sólo fallan 6 errores previos en `components/loading-indicator.tsx` (no usado) |
+| Lint del panel | `npm run lint:panel` | Sin errores ni avisos |
+| Lint completo | `npm run lint` | 17 errores y 4 avisos, todos en archivos públicos previos |
+| Build | `npm run build` | Correcto |
+| Regresión web pública | Comparación de HTML (ver abajo) | Título, texto, metadatos y enlaces idénticos |
+
+## Unitarias — `tests/unit`
+
+- `dates.test.ts`: conversión hora local → UTC en invierno, verano y los dos días de cambio de hora;
+  ida y vuelta; día de 23 h; aritmética de fechas; "hoy" en Madrid vs UTC.
+- `money-whatsapp-csv.test.ts`: análisis de importes (`20,5`, `1.234,56`, `1,234.56`, rechazo de
+  ambiguos como `12,345`), formato, normalización de teléfonos, enlaces `wa.me`, plantillas, CSV
+  (inyección de fórmulas, BOM), periodos de informes.
+- `lesson-logic.test.ts`: opción de cobro precargada y estados de cobro/clase.
+
+## Base de datos — `supabase/tests/finance_test.sql`
+
+Requiere `supabase start`. Cubre: finalizar con Bizum, repetición idempotente, doble
+finalización, deuda pendiente, pago parcial, pago adelantado y crédito, "ya pagado", consumo de
+bono y error sin sesiones (con vuelta atrás), mensualidad, reabrir, anular pago, devolución sólo
+con crédito, ajustes, invariantes de repartos, inserción directa denegada, clase realizada no
+editable, aislamiento entre espacios, anónimo sin acceso y recurrencia que cruza el cambio de hora
+(cinco lunes a las 18:00 alrededor del 28/03/2027).
+
+## Extremo a extremo — `tests/e2e`
+
+Usa el Chrome instalado (`channel: 'chrome'`), el servidor de desarrollo en el puerto 3100
+(`NEXT_DIST_DIR=.next-panel`, lo arranca Playwright si no está) y el Supabase local.
+
+```bash
+supabase start
+supabase db reset      # datos ficticios del seed en estado inicial (la prueba finaliza una clase)
+npm run test:e2e
+```
+
+- `acceso.spec.ts`: rutas protegidas, cabeceras noindex/no-store, `robots.txt`, CSV sin sesión,
+  credenciales incorrectas, login y vuelta a la página pedida.
+- `finalizar.spec.ts`: finalizar la clase de hoy con Bizum → "Realizada" y "Cobrada".
+- `movil.spec.ts`: navegación inferior y ningún desbordamiento horizontal en las 5 pantallas.
+- `web-publica.spec.ts`: las 4 páginas públicas responden, sin noindex ni enlaces al panel.
+
+**Aviso**: la salida de Playwright se guarda en la carpeta temporal del sistema. Si se guardara
+dentro del proyecto, el patrón `*.{js,ts,…}` de la raíz en `tailwind.config.ts` hace que el servidor
+de desarrollo recompile continuamente mientras se escriben las trazas y las navegaciones nunca
+terminan.
+
+## Regresión de la web pública
+
+Antes de empezar se guardó el HTML de `/`, `/about`, `/cursos` y `/contacto`. Tras el build de
+producción final se comparó título, texto visible, metaetiquetas y enlaces `<a>`: sin diferencias.
+
+## Pruebas manuales hechas en el navegador
+
+Login, Hoy, finalizar con Bizum, agenda semana/mes, alta de alumno con horario desde móvil,
+enlace de WhatsApp, cobros, generación de mensualidades, exportación CSV, ajustes.
+
+## No cubierto todavía
+
+- Pruebas e2e de cobros parciales, bonos y devoluciones desde la interfaz (sí cubiertas en pgTAP).
+- Accesibilidad automatizada (axe).
+- Recuperación de contraseña por email (depende de SMTP; en local se ve en Mailpit, puerto 54424).

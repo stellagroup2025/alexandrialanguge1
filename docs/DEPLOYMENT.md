@@ -1,0 +1,71 @@
+# Despliegue
+
+> **No se ha desplegado nada.** Ni se ha creado ningún proyecto de Supabase en la nube ni se ha
+> tocado Vercel. Estos pasos los debe autorizar y ejecutar la propietaria.
+
+## Qué hace falta
+
+1. **Proyecto de Supabase** (región UE recomendada, p. ej. Frankfurt o París).
+2. Las variables de entorno en Vercel (Production y Preview):
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (clave publicable)
+   - `NEXT_PUBLIC_SITE_URL` (p. ej. `https://www.alexandrialanguage.com`)
+3. Configuración de Auth en Supabase:
+   - Desactivar "Allow new users to sign up".
+   - Site URL = la URL pública; Redirect URLs: `https://<dominio>/admin/auth/callback`.
+   - Revisar la plantilla de email de recuperación (en español) y, para producción, configurar un
+     SMTP propio (el de Supabase tiene límites muy bajos de envío).
+
+## Pasos
+
+```bash
+# 1. Enlazar el proyecto y aplicar migraciones (no ejecuta el seed)
+supabase link --project-ref <ref>
+supabase db push
+
+# 2. Crear la cuenta de la profesora (en tu equipo; pide la contraseña por teclado)
+SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<clave> \
+  npm run admin:create -- profe@dominio.com "Alexandria Language" "Nombre"
+
+# 3. Variables en Vercel y desplegar la rama tras revisarla (preview primero)
+```
+
+`supabase/seed.sql` es **sólo para local**: `supabase db push` no lo ejecuta. No lo ejecutes en
+producción (crea usuarias de prueba con contraseñas conocidas).
+
+## Build
+
+- `npm run build` funciona. `next.config.mjs` mantiene `ignoreBuildErrors`/`ignoreDuringBuilds`
+  del proyecto original; el código del panel pasa `tsc` y ESLint por separado
+  (`npm run typecheck`, `npm run lint:panel`).
+- `.npmrc` con `legacy-peer-deps=true` es necesario para instalar (conflicto previo
+  `react-day-picker`/`date-fns`).
+- `vercel.json` fija un registro de npm alternativo (`registry.npmmirror.com`) que ya estaba en el
+  proyecto; conviene revisar si sigue siendo necesario.
+
+## Costes orientativos (comprobar precios vigentes antes de contratar)
+
+| Servicio | Plan | Nota |
+| --- | --- | --- |
+| Supabase | Free | Suficiente en volumen, pero el proyecto se pausa tras una semana sin actividad y no incluye copias de seguridad descargables. Para datos de dinero reales se recomienda el plan Pro (de pago mensual) |
+| Vercel | Hobby / Pro | El plan Hobby es para uso no comercial; una academia es uso comercial, así que corresponde el plan Pro |
+| SMTP (Resend, Brevo, etc.) | Gratuito o bajo coste | Para emails de recuperación fiables |
+| WhatsApp | — | `wa.me` es gratuito; la API de WhatsApp Business tendría coste por conversación |
+
+No se ha contratado ningún servicio.
+
+## Copias de seguridad
+
+Con el plan gratuito, hacer copias manuales periódicas:
+
+```bash
+supabase db dump --data-only -f backup-$(date +%F).sql
+```
+
+y guardarlas cifradas fuera del equipo. Con Pro hay copias diarias automáticas.
+
+## Vuelta atrás
+
+El panel está aislado bajo `/admin`. Si hubiera un problema, se puede volver a desplegar `main`
+sin el panel: la web pública no depende de Supabase (si faltan las variables, sólo `/admin` deja
+de funcionar).

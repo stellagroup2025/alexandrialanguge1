@@ -1,0 +1,198 @@
+import 'server-only'
+import type { AdminContext } from './context'
+import type { BillingMode, ConfirmationStatus, LessonStatus, PaymentMethod } from './labels'
+import { addDays, todayIso } from './dates'
+
+export type LessonView = {
+  id: string
+  starts_at: string
+  ends_at: string
+  duration_min: number
+  price_cents: number
+  lesson_type: string
+  status: LessonStatus
+  confirmation_status: ConfirmationStatus
+  billing: string | null
+  notes: string | null
+  meeting_url: string | null
+  series_id: string | null
+  charge: { amount_cents: number; open_cents: number } | null
+  student: {
+    id: string
+    first_name: string
+    last_name: string
+    phone: string | null
+    meeting_url: string | null
+    billing_mode: BillingMode
+    preferred_payment_method: PaymentMethod | null
+    balance_cents: number
+    credit_cents: number
+    package_remaining: number
+  }
+}
+
+const LESSON_SELECT =
+  'id, starts_at, ends_at, duration_min, price_cents, lesson_type, status, confirmation_status, billing, notes, meeting_url, series_id, student_id, students(id, first_name, last_name, phone, meeting_url, billing_mode, preferred_payment_method)'
+
+/** Clases en un rango, enriquecidas con estado de cobro, saldo y bono del alumno. */
+export async function loadLessons(
+  ctx: AdminContext,
+  fromUtc: string,
+  toUtc: string,
+  opts: { includeCancelled?: boolean; studentId?: string; limit?: number; ascending?: boolean } = {},
+): Promise<LessonView[]> {
+  let q = ctx.supabase
+    .from('lessons')
+    .select(LESSON_SELECT)
+    .eq('workspace_id', ctx.workspaceId)
+    .gte('starts_at', fromUtc)
+    .lt('starts_at', toUtc)
+    .order('starts_at', { ascending: opts.ascending ?? true })
+  if (!opts.includeCancelled) q = q.neq('status', 'cancelled')
+  if (opts.studentId) q = q.eq('student_id', opts.studentId)
+  if (opts.limit) q = q.limit(opts.limit)
+  const { data: lessons, error } = await q
+  if (error) throw new Error(error.message)
+  return enrichLessons(ctx, lessons ?? [])
+}
+
+type RawLesson = {
+  id: string
+  starts_at: string
+  ends_at: string
+  duration_min: number
+  price_cents: number
+  lesson_type: string
+  status: LessonStatus
+  confirmation_status: ConfirmationStatus
+  billing: string | null
+  notes: string | null
+  meeting_url: string | null
+  series_id: string | null
+  student_id: string
+  students: {
+    id: string
+    first_name: string
+    last_name: string
+    phone: string | null
+    meeting_url: string | null
+    billing_mode: BillingMode
+    preferred_payment_method: PaymentMethod | null
+  } | null
+}
+
+async function enrichLessons(ctx: AdminContext, lessons: RawLesson[]): Promise<LessonView[]> {
+  if (lessons.length === 0) return []
+  const lessonIds = lessons.map((l) => l.id)
+  const studentIds = [...new Set(lessons.map((l) => l.student_id))]
+
+  const [charges, balances, packages] = await Promise.all([
+    ctx.supabase
+      .from('charge_balances')
+      .select('lesson_id, amount_cents, open_cents')
+      .in('lesson_id', lessonIds)
+      .is('voided_at', null),
+    ctx.supabase.from('student_balances').select('student_id, balance_cents, credit_cents').in('student_id', studentIds),
+    loadPackageRemaining(ctx, studentIds),
+  ])
+
+  const chargeByLesson = new Map((charges.data ?? []).map((c) => [c.lesson_id as string, c]))
+  const balanceByStudent = new Map((balances.data ?? []).map((b) => [b.student_id as string, b]))
+
+  return lessons
+    .filter((l) => l.students)
+    .map((l) => {
+      const s = l.students!
+      const ch = chargeByLesson.get(l.id)
+      const bal = balanceByStudent.get(s.id)
+      return {
+        id: l.id,
+        starts_at: l.starts_at,
+        ends_at: l.ends_at,
+        duration_min: l.duration_min,
+        price_cents: l.price_cents,
+        lesson_type: l.lesson_type,
+        status: l.status,
+        confirmation_status: l.confirmation_status,
+        billing: l.billing,
+        notes: l.notes,
+        meeting_url: l.meeting_url,
+        series_id: l.series_id,
+        charge: ch ? { amount_cents: ch.amount_cents ?? 0, open_cents: ch.open_cents ?? 0 } : null,
+        student: {
+          ...s,
+          balance_cents: bal?.balance_cents ?? 0,
+          credit_cents: bal?.credit_cents ?? 0,
+          package_remaining: packages.get(s.id) ?? 0,
+        },
+      }
+    })
+}
+
+/** Sesiones de bono disponibles (no caducadas) por alumno. */
+export async function loadPackageRemaining(ctx: AdminContext, studentIds: string[]) {
+  const map = new Map<string, number>()
+  if (studentIds.length === 0) return map
+  const today = todayIso(ctx.timezone)
+  const { data } = await ctx.supabase
+    .from('student_package_balances')
+    .select('student_id, sessions_remaining, expires_on')
+    .in('student_id', studentIds)
+    .is('voided_at', null)
+  for (const p of data ?? []) {
+    if (p.expires_on && p.expires_on < today) continue
+    map.set(p.student_id as string, (map.get(p.student_id as string) ?? 0) + Math.max(0, p.sessions_remaining ?? 0))
+  }
+  return map
+}
+
+export async function loadActiveStudents(ctx: AdminContext) {
+  const { data } = await ctx.supabase
+    .from('students')
+    .select('id, first_name, last_name, default_price_cents, default_duration_min, meeting_url, status')
+    .eq('workspace_id', ctx.workspaceId)
+    .neq('status', 'archived')
+    .order('first_name')
+  return data ?? []
+}
+
+export async function loadTemplates(ctx: AdminContext) {
+  const { data } = await ctx.supabase
+    .from('message_templates')
+    .select('key, name, body')
+    .eq('workspace_id', ctx.workspaceId)
+    .order('name')
+  return data ?? []
+}
+
+/** Mantiene materializadas las series recurrentes ~12 semanas por delante. */
+export async function ensureSeriesHorizon(ctx: AdminContext, untilIso?: string) {
+  const horizon = untilIso ?? addDays(todayIso(ctx.timezone), 84)
+  await ctx.supabase.rpc('extend_all_series', { p_workspace_id: ctx.workspaceId, p_until: horizon })
+}
+
+export async function loadTimeOff(ctx: AdminContext, fromIso: string, toIso: string) {
+  const { data } = await ctx.supabase
+    .from('time_off')
+    .select('id, starts_on, ends_on, reason')
+    .eq('workspace_id', ctx.workspaceId)
+    .lte('starts_on', toIso)
+    .gte('ends_on', fromIso)
+    .order('starts_on')
+  return data ?? []
+}
+
+/** Datos comunes que necesitan los diálogos del cliente. */
+export async function loadAdminData(ctx: AdminContext) {
+  const [templates, students] = await Promise.all([loadTemplates(ctx), loadActiveStudents(ctx)])
+  return {
+    timezone: ctx.timezone,
+    templates,
+    students,
+    defaults: {
+      priceCents: ctx.settings.default_price_cents,
+      durationMin: ctx.settings.default_duration_min,
+      meetingUrl: ctx.settings.default_meeting_url,
+    },
+  }
+}
