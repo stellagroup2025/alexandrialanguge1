@@ -29,6 +29,13 @@ Tipos TypeScript generados en `lib/supabase/database.types.ts` (`npm run db:type
 | `leads` | Preparada para captar contactos de la web. Sin uso todavía |
 | `operation_keys` | Respuestas guardadas por clave de idempotencia |
 | `audit_logs` | Quién cambió qué y cuándo (alumnos, clases, ajustes y operaciones de dinero) |
+| `video_connections` | Cuenta de Zoom/Meet conectada por espacio (email, id de cuenta, último error y sincronización). Sin secretos. Lectura para miembros; escritura sólo servidor |
+| `video_credentials` | Tokens OAuth **cifrados**. RLS sin políticas: ilegible desde el cliente |
+| `meeting_participations` | Entradas y salidas en las salas de los alumnos (sin emails). Lectura para miembros; la escriben el webhook y la sincronización |
+
+`students.meeting_provider` + `students.meeting_external_id` identifican la sala fija de cada
+alumno (únicos por espacio); `settings.auto_meeting_provider` decide si se crea sola al dar de
+alta un alumno.
 
 ## Modelo económico
 

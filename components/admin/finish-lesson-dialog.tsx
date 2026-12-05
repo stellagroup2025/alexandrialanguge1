@@ -106,6 +106,12 @@ export function FinishLessonDialog({
       description={`${studentName(s)} · ${formatDateTime(lesson.starts_at, timezone)}`}
     >
       <div className='space-y-4'>
+        {lesson.attendance?.state === 'absent' && (
+          <Notice>Según la videollamada, {s.first_name} no se conectó a su sala. Compruébalo antes de cobrar.</Notice>
+        )}
+        {lesson.attendance && lesson.attendance.state !== 'absent' && (
+          <Notice tone='info'>Según la videollamada, {s.first_name} se conectó {lesson.attendance.minutes} min.</Notice>
+        )}
         <fieldset>
           <legend className='text-sm font-medium mb-2'>Cobro</legend>
           <div className='grid grid-cols-1 sm:grid-cols-2 gap-2' role='radiogroup'>

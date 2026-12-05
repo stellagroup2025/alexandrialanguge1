@@ -73,7 +73,8 @@ Los enlaces se construyen con `lib/admin/panel-href.ts` / `usePanelLinks()`.
 | --- | --- |
 | Supabase (Postgres + Auth + RLS) | Pedido en el encargo; transacciones reales y seguridad en la base de datos |
 | Server Actions en vez de rutas API | Menos código, validación y autorización en el servidor, sin exponer claves |
-| Sin `service_role` en la app | La app sólo usa la clave pública y la sesión del usuario; la clave de servicio sólo la usa `scripts/create-admin.mjs` en local |
+| Sin `service_role` en la app (con una excepción) | La app usa la clave pública y la sesión del usuario. Excepción: `lib/supabase/admin.ts` (`server-only`) sólo para Zoom/Meet: el webhook de Zoom, que llega sin sesión, y los tokens cifrados. También la usa `scripts/create-admin.mjs` en local |
+| Videollamadas por proveedor | `lib/integrations/*`: módulos puros (`config`, `crypto`, `zoom`, `google`, `attendance`, probados con Vitest) y de servidor (`store`, `service`). Rutas `app/admin/integraciones/[provider]/{conectar,callback}` y `app/api/integraciones/zoom/webhook` |
 | Clases recurrentes materializadas | Cada clase es una fila editable; la serie genera filas hasta un horizonte (84 días) de forma idempotente (`unique(series_id, original_start)`) |
 | Horas locales + zona horaria | Las series guardan hora local y `Europe/Madrid`; Postgres convierte a UTC día a día, así el cambio de hora no mueve las clases |
 | Utilidades de fecha propias (`Intl`) | Sin dependencia nueva; `date-fns` 4 ya está, pero la conversión de zonas necesita `Intl` |

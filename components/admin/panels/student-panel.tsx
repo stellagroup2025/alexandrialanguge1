@@ -9,6 +9,8 @@ import { uuidRegex } from '@/lib/admin/ids'
 import { LessonCard } from '@/components/admin/lesson-card'
 import { PanelSheet } from '@/components/admin/panel-sheet'
 import { StudentActions } from '@/components/admin/student-actions'
+import { StudentRoom } from '@/components/admin/video-settings'
+import { loadVideoStatus } from '@/lib/integrations/service'
 import { EndSeriesButton, VoidButton } from '@/components/admin/void-button'
 import { EmptyState, Kpi, Section, StatusPill } from '@/components/admin/ui'
 
@@ -28,7 +30,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
 
   const nowIso = new Date().toISOString()
   const today = todayIso(tz)
-  const [balance, packages, upcoming, history, charges, payments, rules, catalog, messages] = await Promise.all([
+  const [balance, packages, upcoming, history, charges, payments, rules, catalog, messages, video] = await Promise.all([
     ctx.supabase.from('student_balances').select('*').eq('student_id', id).maybeSingle(),
     ctx.supabase.from('student_package_balances').select('*').eq('student_id', id).is('voided_at', null).order('purchased_on', { ascending: false }),
     loadLessons(ctx, nowIso, new Date(Date.now() + 120 * 86400000).toISOString(), { studentId: id, limit: 3 }),
@@ -48,6 +50,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
     ctx.supabase.from('recurrence_rules').select('*').eq('student_id', id).eq('active', true).order('created_at'),
     ctx.supabase.from('packages').select('id, name, sessions, price_cents, valid_days').eq('workspace_id', ctx.workspaceId).eq('active', true),
     ctx.supabase.from('message_logs').select('id, template_key, status, created_at').eq('student_id', id).order('created_at', { ascending: false }).limit(5),
+    loadVideoStatus(ctx),
   ])
 
   const chargeIds = (charges.data ?? []).map((c) => c.id)
@@ -131,6 +134,13 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
           </a>
         )}
       </div>
+
+      <StudentRoom
+        studentId={s.id}
+        provider={s.meeting_provider}
+        url={s.meeting_url}
+        available={video.filter((v) => v.status === 'conectado').map((v) => v.provider)}
+      />
 
       <div>
         <StudentActions

@@ -22,7 +22,13 @@ export async function runAction<S extends z.ZodTypeAny, R extends { ok: true } |
     const issue = parsed.error.issues[0]
     return { ok: false, error: issue?.message ?? 'Datos no válidos.', code: 'validation' }
   }
-  const ctx = await getActionContext()
+  let ctx: AdminContext | null
+  try {
+    ctx = await getActionContext()
+  } catch (e) {
+    console.error('[admin action]', e instanceof Error ? e.message : e)
+    return { ok: false, error: 'No se ha podido conectar con la base de datos. Inténtalo de nuevo en unos segundos.' }
+  }
   if (!ctx) return { ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.', code: 'unauthorized' }
   try {
     const result = await fn(ctx, parsed.data)

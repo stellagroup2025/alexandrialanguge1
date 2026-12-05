@@ -2,6 +2,8 @@ import 'server-only'
 import type { AdminContext } from './context'
 import type { BillingMode, ConfirmationStatus, LessonStatus, PaymentMethod } from './labels'
 import { addDays, todayIso } from './dates'
+import { lessonAttendance, ATTENDANCE_MARGIN_MIN, type Attendance } from '@/lib/integrations/attendance'
+import type { VideoProvider } from '@/lib/integrations/config'
 
 export type LessonView = {
   id: string
@@ -17,12 +19,15 @@ export type LessonView = {
   meeting_url: string | null
   series_id: string | null
   charge: { amount_cents: number; open_cents: number } | null
+  /** Conexión del alumno a su sala de Zoom/Meet (null si no se sabe). */
+  attendance: Attendance | null
   student: {
     id: string
     first_name: string
     last_name: string
     phone: string | null
     meeting_url: string | null
+    meeting_provider: VideoProvider | null
     billing_mode: BillingMode
     preferred_payment_method: PaymentMethod | null
     balance_cents: number
@@ -32,7 +37,7 @@ export type LessonView = {
 }
 
 const LESSON_SELECT =
-  'id, starts_at, ends_at, duration_min, price_cents, lesson_type, status, confirmation_status, billing, notes, meeting_url, series_id, student_id, students(id, first_name, last_name, phone, meeting_url, billing_mode, preferred_payment_method)'
+  'id, starts_at, ends_at, duration_min, price_cents, lesson_type, status, confirmation_status, billing, notes, meeting_url, series_id, student_id, students(id, first_name, last_name, phone, meeting_url, meeting_provider, billing_mode, preferred_payment_method)'
 
 /** Clases en un rango, enriquecidas con estado de cobro, saldo y bono del alumno. */
 export async function loadLessons(
@@ -76,6 +81,7 @@ type RawLesson = {
     last_name: string
     phone: string | null
     meeting_url: string | null
+    meeting_provider: VideoProvider | null
     billing_mode: BillingMode
     preferred_payment_method: PaymentMethod | null
   } | null
@@ -86,7 +92,7 @@ async function enrichLessons(ctx: AdminContext, lessons: RawLesson[]): Promise<L
   const lessonIds = lessons.map((l) => l.id)
   const studentIds = [...new Set(lessons.map((l) => l.student_id))]
 
-  const [charges, balances, packages] = await Promise.all([
+  const [charges, balances, packages, attendance] = await Promise.all([
     ctx.supabase
       .from('charge_balances')
       .select('lesson_id, amount_cents, open_cents')
@@ -94,6 +100,7 @@ async function enrichLessons(ctx: AdminContext, lessons: RawLesson[]): Promise<L
       .is('voided_at', null),
     ctx.supabase.from('student_balances').select('student_id, balance_cents, credit_cents').in('student_id', studentIds),
     loadPackageRemaining(ctx, studentIds),
+    loadAttendance(ctx, lessons),
   ])
 
   const chargeByLesson = new Map((charges.data ?? []).map((c) => [c.lesson_id as string, c]))
@@ -119,6 +126,7 @@ async function enrichLessons(ctx: AdminContext, lessons: RawLesson[]): Promise<L
         meeting_url: l.meeting_url,
         series_id: l.series_id,
         charge: ch ? { amount_cents: ch.amount_cents ?? 0, open_cents: ch.open_cents ?? 0 } : null,
+        attendance: attendance.get(l.id) ?? null,
         student: {
           ...s,
           balance_cents: bal?.balance_cents ?? 0,
@@ -127,6 +135,55 @@ async function enrichLessons(ctx: AdminContext, lessons: RawLesson[]): Promise<L
         },
       }
     })
+}
+
+/**
+ * Asistencia por clase según las conexiones a la sala del alumno. Sólo para
+ * alumnos con sala de Zoom/Meet y con la cuenta conectada.
+ */
+async function loadAttendance(ctx: AdminContext, lessons: RawLesson[]): Promise<Map<string, Attendance>> {
+  const out = new Map<string, Attendance>()
+  const now = Date.now()
+  const relevant = lessons.filter(
+    (l) => l.status !== 'cancelled' && l.students?.meeting_provider && Date.parse(l.starts_at) - ATTENDANCE_MARGIN_MIN * 60_000 <= now,
+  )
+  if (!relevant.length) return out
+
+  const { data: conns } = await ctx.supabase
+    .from('video_connections')
+    .select('provider, connected_at, last_sync_at')
+    .eq('workspace_id', ctx.workspaceId)
+  if (!conns?.length) return out
+
+  const margin = ATTENDANCE_MARGIN_MIN * 60_000
+  const from = new Date(Math.min(...relevant.map((l) => Date.parse(l.starts_at))) - margin - 6 * 3_600_000).toISOString()
+  const to = new Date(Math.max(...relevant.map((l) => Date.parse(l.ends_at))) + margin).toISOString()
+  const { data: parts, error } = await ctx.supabase
+    .from('meeting_participations')
+    .select('student_id, provider, is_host, joined_at, left_at')
+    .eq('workspace_id', ctx.workspaceId)
+    .in('student_id', [...new Set(relevant.map((l) => l.student_id))])
+    .gte('joined_at', from)
+    .lte('joined_at', to)
+  if (error) throw new Error(error.message)
+
+  for (const l of relevant) {
+    const provider = l.students!.meeting_provider!
+    const conn = conns.find((c) => c.provider === provider)
+    if (!conn) continue
+    const a = lessonAttendance(
+      l,
+      (parts ?? []).filter((p) => p.student_id === l.student_id && p.provider === provider),
+      {
+        now: new Date(now),
+        trackedSince: new Date(conn.connected_at),
+        // Zoom avisa al momento; Meet sólo sabe hasta la última sincronización.
+        dataUntil: provider === 'zoom' ? new Date(now) : new Date(conn.last_sync_at ?? 0),
+      },
+    )
+    if (a) out.set(l.id, a)
+  }
+  return out
 }
 
 /** Sesiones de bono disponibles (no caducadas) por alumno. */

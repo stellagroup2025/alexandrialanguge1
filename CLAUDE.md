@@ -41,7 +41,11 @@ chocar con otros proyectos. Instalar con npm (`.npmrc` tiene `legacy-peer-deps`)
 - Las páginas no pueden exportar nada más que lo que permite Next (default, `metadata`, etc.).
 - No ocultar errores: devolver `{ ok: false, error }` con un mensaje en español (`lib/admin/errors.ts`).
 - Estados con texto + color (verde hecho, ámbar pendiente, rojo error, gris secundario).
-- Nada de `service_role` en la app. Nada de datos sensibles en `localStorage`. Sin service worker.
+- Nada de `service_role` en la app, salvo `lib/supabase/admin.ts` para Zoom/Meet (webhook y tokens
+  cifrados), filtrando siempre por un `workspace_id` ya verificado. Nada de datos sensibles en
+  `localStorage`. Sin service worker.
+- Zoom/Meet (`lib/integrations`): sin variables de entorno quedan "sin configurar" y el panel
+  funciona igual. La asistencia sólo informa: nunca finaliza ni cobra. Ver `docs/INTEGRATIONS.md`.
 - WhatsApp sólo por `wa.me`; "abierto" no es "enviado".
 - Nuevas migraciones: archivo nuevo en `supabase/migrations/` (no editar las ya aplicadas en
   producción), RLS en toda tabla nueva y pruebas pgTAP si toca dinero.

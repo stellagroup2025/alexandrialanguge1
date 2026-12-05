@@ -50,7 +50,7 @@ NEXT_DIST_DIR=.next-panel npx next dev -p 3100
 - [docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md) — reglas de clases y dinero
 - [docs/SECURITY.md](docs/SECURITY.md) — seguridad y privacidad
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — despliegue y costes
-- [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) — WhatsApp, Bizum, CSV y futuras
+- [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) — WhatsApp, Bizum, CSV, Zoom/Google Meet (cómo conectar la cuenta de la profesora) y futuras
 - [docs/TESTING.md](docs/TESTING.md) — pruebas y resultados
 - [docs/ROADMAP.md](docs/ROADMAP.md) — pendiente
 

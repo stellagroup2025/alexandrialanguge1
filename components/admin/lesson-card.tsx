@@ -39,6 +39,7 @@ import { lessonPaymentState, lessonStatusState, type Tone } from '@/lib/admin/le
 import { formatCents } from '@/lib/admin/money'
 import { formatDayLong, formatTime, zonedParts } from '@/lib/admin/dates'
 import type { LessonView } from '@/lib/admin/queries'
+import { attendanceLabel, type Attendance } from '@/lib/integrations/attendance'
 import { useAdminData } from './admin-data'
 import { FinishLessonDialog } from './finish-lesson-dialog'
 import { LessonFormDialog } from './lesson-form-dialog'
@@ -47,6 +48,8 @@ import { Field, Sheet, StatusPill } from './ui'
 import { useServerAction } from './use-server-action'
 import { WhatsAppDialog } from './whatsapp-dialog'
 import { usePanelLinks } from './panel-sheet'
+
+const ATTENDANCE_TONE: Record<Attendance['state'], Tone> = { in_call: 'info', connected: 'success', absent: 'warning' }
 
 const CONFIRM_TONE: Record<string, Tone> = {
   unconfirmed: 'neutral',
@@ -237,6 +240,9 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
               </StatusPill>
             )}
             {lesson.status !== 'cancelled' && <StatusPill tone={pay.tone}>{pay.label}</StatusPill>}
+            {lesson.attendance && (
+              <StatusPill tone={ATTENDANCE_TONE[lesson.attendance.state]}>{attendanceLabel(lesson.attendance)}</StatusPill>
+            )}
             {s.balance_cents > 0 && !compact && (
               <StatusPill tone='warning'>Debe {formatCents(s.balance_cents)}</StatusPill>
             )}

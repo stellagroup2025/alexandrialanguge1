@@ -36,12 +36,13 @@ El panel sustituye a la libreta, el calendario del móvil y las notas de "quién
 | Qué tocas | Qué se abre (encima del calendario) |
 | --- | --- |
 | Una clase | Sus acciones: finalizar, cobrar, WhatsApp, videollamada, confirmar, mover, duplicar, cancelar, reabrir, y "Ver todo sobre el alumno" |
+| Clase con sala de Zoom/Meet | Además: «Se conectó · N min», «En la llamada» o «No se conectó» (sólo aviso; nunca cobra solo) |
 | Un hueco libre / botón + | Nueva clase en ese día y hora; desde el selector, "+ Nuevo alumno…" crea el alumno y su clase (una vez, semanal o quincenal) |
 | Aviso "sin finalizar" | Lista de clases pasadas sin cerrar, para finalizarlas una tras otra |
 | Aviso "Te deben" / Cobros | Quién debe (con botón de cobrar), lo cobrado por periodo, mensualidades, CSV |
 | Aviso de bono bajo / un alumno | Todo sobre el alumno: saldo, bono, próximas clases, horario fijo, pagos, historial |
 | Alumnos | Buscador y filtros (activos, deben, en pausa, archivados) y alta |
-| ⚙ Ajustes | Preferencias, vacaciones, bonos, plantillas de WhatsApp, cuenta |
+| ⚙ Ajustes | Preferencias, videollamadas (conectar Zoom/Meet), vacaciones, bonos, plantillas de WhatsApp, cuenta |
 
 Cada panel tiene su dirección (`/admin?panel=cobros`, `/admin?alumno=…`), así que el botón
 "atrás" del móvil lo cierra y se puede recargar sin perder el sitio. Las rutas antiguas

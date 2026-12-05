@@ -11,6 +11,8 @@
 - [x] Fase 6 (parcial) — Manifest instalable (sin service worker, por decisión).
 - [x] Rediseño: una sola pantalla (calendario) con paneles encima, a petición de la propietaria.
 - [x] Fase 7 (parcial) — Vitest, Playwright, pgTAP, ESLint del panel, build, documentación.
+- [x] Zoom / Google Meet preparados: sala fija por alumno y asistencia en la clase (falta conectar
+      la cuenta de la profesora; ver `INTEGRATIONS.md`).
 
 ## Pendiente
 
@@ -34,6 +36,11 @@
 - [ ] Al archivar un alumno, ofrecer cancelar también sus clases sueltas futuras.
 
 ### Integraciones
+
+- [ ] Conectar la cuenta real de Zoom o Google de la profesora y hacer la comprobación final
+      (`INTEGRATIONS.md`). Requiere el panel desplegado.
+- [ ] Borrar la asistencia antigua (p. ej. a los 12 meses) y avisar a los alumnos de que se
+      registra la conexión (decisión de privacidad pendiente).
 
 - [ ] Enlaces de confirmación `/confirmar/[token]` (tabla preparada; token de un solo uso,
       caducidad, sin login).

@@ -10,7 +10,17 @@
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (clave publicable)
    - `NEXT_PUBLIC_SITE_URL` (p. ej. `https://www.alexandrialanguage.com`)
-3. Configuración de Auth en Supabase:
+3. **Sólo si se usan Zoom o Google Meet** (ver `INTEGRATIONS.md`), además, sólo en el servidor
+   (nunca con prefijo `NEXT_PUBLIC_`):
+   - `SUPABASE_SERVICE_ROLE_KEY` — la usan únicamente el webhook de Zoom y el guardado de tokens.
+   - `VIDEO_TOKEN_KEY` — cifra los tokens de Zoom/Google. Generarla con
+     `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
+     Si se cambia, los tokens guardados dejan de servir y hay que volver a conectar.
+   - `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET`, `ZOOM_WEBHOOK_SECRET_TOKEN`
+   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+
+   Sin ellas el panel funciona igual y Ajustes muestra «Sin configurar».
+4. Configuración de Auth en Supabase:
    - Desactivar "Allow new users to sign up".
    - Site URL = la URL pública; Redirect URLs: `https://<dominio>/admin/auth/callback`.
    - Revisar la plantilla de email de recuperación (en español) y, para producción, configurar un

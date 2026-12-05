@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { AlertTriangle, CalendarClock, Euro, Package, Wallet } from 'lucide-react'
+import { AlertTriangle, CalendarClock, Euro, Package, Video, Wallet } from 'lucide-react'
 import { requireAdmin } from '@/lib/admin/context'
 import { addDays, addMonths, dayRangeUtc, isIsoDate, localRangeUtc, startOfMonth, startOfWeek, todayIso } from '@/lib/admin/dates'
 import { formatCents } from '@/lib/admin/money'
@@ -13,6 +13,8 @@ import { PendingPanel } from '@/components/admin/panels/pending-panel'
 import { SettingsPanel } from '@/components/admin/panels/settings-panel'
 import { StudentPanel } from '@/components/admin/panels/student-panel'
 import { StudentsPanel } from '@/components/admin/panels/students-panel'
+import { AttendanceSync } from '@/components/admin/video-settings'
+import { PROVIDER_LABEL } from '@/lib/integrations/config'
 import { cn } from '@/lib/utils'
 
 export const metadata: Metadata = { title: 'Calendario' }
@@ -40,7 +42,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const tomorrow = dayRangeUtc(addDays(today, 1), tz)
   const monthRange = localRangeUtc(startOfMonth(today), addMonths(startOfMonth(today), 1), tz)
 
-  const [adminData, lessons, timeOff, stale, balances, monthSum, tomorrowLessons, billingStudents] = await Promise.all([
+  const [adminData, lessons, timeOff, stale, balances, monthSum, tomorrowLessons, billingStudents, videoConns] = await Promise.all([
     loadAdminData(ctx),
     loadLessons(ctx, range.from, range.to, { includeCancelled: true }),
     loadTimeOff(ctx, from, addDays(to, -1)),
@@ -61,6 +63,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       .gte('starts_at', tomorrow.from)
       .lt('starts_at', tomorrow.to),
     ctx.supabase.from('students').select('id, first_name, billing_mode').eq('workspace_id', ctx.workspaceId).eq('status', 'active').in('billing_mode', ['monthly_fixed', 'package']),
+    ctx.supabase.from('video_connections').select('provider, last_error').eq('workspace_id', ctx.workspaceId),
   ])
 
   // Avisos: sólo lo que pide acción. Cada uno abre su panel.
@@ -85,11 +88,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     missingMonthly = Math.max(0, monthlyIds.length - (count ?? 0))
   }
 
+  const videoErrors = (videoConns.data ?? []).filter((c) => c.last_error)
+  const meetConnected = (videoConns.data ?? []).some((c) => c.provider === 'google_meet' && !c.last_error)
+
   let panel: React.ReactNode = null
   if (sp.alumno) panel = <StudentPanel ctx={ctx} id={sp.alumno} />
   else if (sp.panel === 'alumnos') panel = <StudentsPanel ctx={ctx} />
   else if (sp.panel === 'cobros') panel = <BillingPanel ctx={ctx} sp={sp} />
-  else if (sp.panel === 'ajustes') panel = <SettingsPanel ctx={ctx} />
+  else if (sp.panel === 'ajustes') panel = <SettingsPanel ctx={ctx} flash={{ video: sp.video, msg: sp.video_msg }} />
   else if (sp.panel === 'pendientes') panel = <PendingPanel ctx={ctx} />
 
   return (
@@ -116,6 +122,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             Mañana: {unconfirmedTomorrow} sin confirmar
           </Chip>
         )}
+        {videoErrors.map((c) => (
+          <Chip key={c.provider} href={panelHref(sp, 'ajustes')} tone='danger' icon={Video}>
+            {PROVIDER_LABEL[c.provider]}: necesita reconectar
+          </Chip>
+        ))}
         {lowPackages.map((s) => (
           <Chip key={s.id} href={studentHref(sp, s.id)} tone='warning' icon={Package}>
             Bono de {s.first_name}: {remaining.get(s.id) ?? 0}
@@ -124,6 +135,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       </div>
 
       <Calendar view={view} day={day} today={today} lessons={lessons} timeOff={timeOff} />
+      {meetConnected && <AttendanceSync />}
 
       {panel}
     </AdminDataProvider>

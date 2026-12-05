@@ -7,18 +7,29 @@ import { GeneralSettingsForm, PackagesEditor, TemplateEditor, TemplateVariablesH
 import { PanelSheet } from '@/components/admin/panel-sheet'
 import { Section } from '@/components/admin/ui'
 import { Button } from '@/components/ui/button'
+import { VideoSettings } from '@/components/admin/video-settings'
+import { loadVideoStatus } from '@/lib/integrations/service'
 
-export async function SettingsPanel({ ctx }: { ctx: AdminContext }) {
-  const [templates, packages, timeOff] = await Promise.all([
+export async function SettingsPanel({ ctx, flash }: { ctx: AdminContext; flash: { video?: string; msg?: string } }) {
+  const [templates, packages, timeOff, video] = await Promise.all([
     ctx.supabase.from('message_templates').select('key, name, body').eq('workspace_id', ctx.workspaceId).order('name'),
     ctx.supabase.from('packages').select('id, name, sessions, price_cents, valid_days, active').eq('workspace_id', ctx.workspaceId).order('sessions'),
     ctx.supabase.from('time_off').select('id, starts_on, ends_on, reason').eq('workspace_id', ctx.workspaceId).gte('ends_on', todayIso(ctx.timezone)).order('starts_on'),
+    loadVideoStatus(ctx),
   ])
 
   return (
     <PanelSheet title='Ajustes' description={`Zona horaria: ${ctx.timezone}`}>
       <Section title='Preferencias' className='mt-0'>
         <GeneralSettingsForm initial={ctx.settings} />
+      </Section>
+      <Section title='Videollamadas' className='mt-2'>
+        <VideoSettings
+          statuses={video}
+          autoProvider={ctx.settings.auto_meeting_provider}
+          timezone={ctx.timezone}
+          flash={flash}
+        />
       </Section>
       <Section title='Vacaciones y días no laborables' className='mt-2'>
         <TimeOffEditor items={timeOff.data ?? []} />

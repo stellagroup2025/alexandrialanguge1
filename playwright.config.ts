@@ -23,6 +23,7 @@ export default defineConfig({
   retries: 0,
   expect: { timeout: 15_000 },
   reporter: [['list']],
+  globalSetup: './tests/e2e/global-setup.ts',
   use: { baseURL, channel: 'chrome', locale: 'es-ES', timezoneId: 'Europe/Madrid', trace: 'retain-on-failure' },
   projects: [
     { name: 'escritorio', use: { ...devices['Desktop Chrome'], channel: 'chrome' }, testIgnore: /movil\.spec/ },

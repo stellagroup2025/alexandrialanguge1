@@ -91,5 +91,14 @@ begin
           (v_today + time '20:30') at time zone 'Europe/Madrid', 60, 2000, 'Conversación');
 
   perform public.sell_package(v_marta, 'Bono 5 clases', 5, 9500, v_today + 60, null, 'cash'::public.payment_method);
+
+  -- Zoom SIMULADO (sin tokens): sólo sirve para probar en local los avisos de
+  -- asistencia con eventos firmados de prueba. Ana usa su "sala" permanente.
+  insert into public.video_connections (workspace_id, provider, account_email, account_id)
+  values (v_ws, 'zoom', 'zoom-simulado@academia.test', 'cuenta-zoom-simulada');
+  update public.students
+     set meeting_provider = 'zoom', meeting_external_id = '80000000001', meeting_url = 'https://zoom.example.test/j/80000000001'
+   where id = v_ana;
+
   perform set_config('request.jwt.claims', '', true);
 end $$;

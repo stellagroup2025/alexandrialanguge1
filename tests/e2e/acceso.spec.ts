@@ -46,3 +46,10 @@ test('las rutas antiguas abren su panel sobre el calendario', async ({ page }) =
   await expect(page).toHaveURL(/\/admin\?panel=cobros$/)
   await expect(page.getByRole('dialog', { name: 'Cobros' })).toBeVisible()
 })
+
+test('con sesión, el login con un error se queda mostrando el motivo (sin bucles)', async ({ page }) => {
+  await login(page)
+  await page.goto('/admin/login?error=sin_acceso')
+  await expect(page).toHaveURL(/\/admin\/login\?error=sin_acceso$/)
+  await expect(page.getByText('Esta cuenta no tiene acceso al panel.')).toBeVisible()
+})

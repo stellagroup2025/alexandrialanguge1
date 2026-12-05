@@ -4,9 +4,9 @@
 
 | Tipo | Comando | Resultado |
 | --- | --- | --- |
-| Unitarias (Vitest) | `npm test` | 48/48 |
-| Base de datos (pgTAP) | `npm run test:db` | 48/48 |
-| Extremo a extremo (Playwright) | `npm run test:e2e` | 13/13 |
+| Unitarias (Vitest) | `npm test` | 72/72 |
+| Base de datos (pgTAP) | `npm run test:db` | 57/57 |
+| Extremo a extremo (Playwright) | `npm run test:e2e` | 16/16 |
 | Tipos | `npm run typecheck` | Sólo fallan 6 errores previos en `components/loading-indicator.tsx` (no usado) |
 | Lint del panel | `npm run lint:panel` | Sin errores ni avisos |
 | Lint completo | `npm run lint` | 17 errores y 4 avisos, todos en archivos públicos previos |
@@ -21,8 +21,20 @@
   ambiguos como `12,345`), formato, normalización de teléfonos, enlaces `wa.me`, plantillas, CSV
   (inyección de fórmulas, BOM), periodos de informes.
 - `lesson-logic.test.ts`: opción de cobro precargada y estados de cobro/clase.
+- `video.test.ts`: cifrado de tokens (ida y vuelta, manipulación, clave equivocada); variables que
+  faltan; OAuth de Zoom y Google con respuestas simuladas (cabeceras, permiso retirado →
+  reconectar, se conserva el refresh token); firma HMAC del webhook de Zoom (correcta, secreto o
+  cuerpo cambiados, más de 5 min), reto de validación, lectura de entradas/salidas y anfitriona;
+  participantes de Meet; minutos de asistencia (solapes, ventana ±30 min, anfitriona excluida,
+  «No se conectó» sólo con datos de toda la clase).
 
-## Base de datos — `supabase/tests/finance_test.sql`
+## Base de datos — `supabase/tests/*.sql`
+
+`video_test.sql`: la profesora ve su conexión y la asistencia; los tokens son ilegibles desde el
+cliente; el cliente no puede inventar asistencias, desconectar ni cambiar la cuenta; otro espacio
+y anónimos no ven nada.
+
+`finance_test.sql`:
 
 Requiere `supabase start`. Cubre: finalizar con Bizum, repetición idempotente, doble
 finalización, deuda pendiente, pago parcial, pago adelantado y crédito, "ya pagado", consumo de
@@ -49,6 +61,15 @@ npm run test:e2e
 - `movil.spec.ts`: cabecera, tira de días y botón + visibles; ningún desbordamiento horizontal en
   las vistas y paneles.
 - `web-publica.spec.ts`: las 4 páginas públicas responden, sin noindex ni enlaces al panel.
+- `videollamada.spec.ts` (**Zoom simulado**): el webhook responde al reto de Zoom y rechaza firmas
+  falsas; eventos firmados de entrada/salida en la sala de Ana → la clase muestra
+  «Se conectó · 45 min»; de reuniones ajenas no se guarda nada. Se salta si faltan en
+  `.env.local` las variables de prueba (ver `INTEGRATIONS.md` → Simulación).
+- `acceso.spec.ts` también comprueba que, con sesión, `/admin/login?error=…` no rebota al panel.
+
+`global-setup.ts` espera a que la API de Supabase responda: justo después de `supabase db reset`
+tarda unos segundos en recargar el esquema. (Ese hueco destapó un bucle panel ↔ login cuando la
+base de datos no responde; ahora se muestra «No se ha podido cargar el panel · Reintentar».)
 
 **Aviso**: la salida de Playwright se guarda en la carpeta temporal del sistema. Si se guardara
 dentro del proyecto, el patrón `*.{js,ts,…}` de la raíz en `tailwind.config.ts` hace que el servidor
@@ -68,6 +89,8 @@ creados en ese hueco. En versiones anteriores: WhatsApp, mensualidades, CSV, aju
 
 ## No cubierto todavía
 
+- **Zoom y Google Meet reales**: no hay cuenta de la profesora todavía. Probado sólo con eventos y
+  respuestas simuladas; ver la comprobación final en `INTEGRATIONS.md`.
 - Pruebas e2e de cobros parciales, bonos y devoluciones desde la interfaz (sí cubiertas en pgTAP).
 - Accesibilidad automatizada (axe).
 - Recuperación de contraseña por email (depende de SMTP; en local se ve en Mailpit, puerto 54424).

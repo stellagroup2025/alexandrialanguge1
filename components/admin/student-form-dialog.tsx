@@ -113,7 +113,7 @@ export function StudentFormDialog({
               ? 'Alumno actualizado.'
               : `Alumno creado${res.created ? ` con ${res.created} clases programadas` : ''}.${
                   res.overlaps?.length ? ` Atención: ${res.overlaps.length} clases se solapan.` : ''
-                }`
+                }${res.room ? ` ${res.room}` : ''}`
             : null,
       },
     )

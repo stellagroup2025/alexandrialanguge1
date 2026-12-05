@@ -47,7 +47,8 @@ export async function updateSession(request: NextRequest) {
     return withNoIndex(redirect)
   }
 
-  if (user && path === '/admin/login') {
+  // Con ?error= se queda en el login para mostrar el motivo (evita bucles).
+  if (user && path === '/admin/login' && !request.nextUrl.searchParams.has('error')) {
     const url = request.nextUrl.clone()
     url.pathname = '/admin'
     url.search = ''

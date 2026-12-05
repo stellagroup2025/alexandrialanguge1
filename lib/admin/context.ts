@@ -15,6 +15,12 @@ export type AdminContext = {
   settings: Tables<'settings'>
 }
 
+export class DatabaseUnavailableError extends Error {
+  constructor(detail: string) {
+    super(`No se ha podido conectar con la base de datos (${detail}).`)
+  }
+}
+
 async function loadContext(): Promise<AdminContext | null> {
   const supabase = await createClient()
   const {
@@ -22,19 +28,23 @@ async function loadContext(): Promise<AdminContext | null> {
   } = await supabase.auth.getUser()
   if (!user) return null
 
-  const { data: member } = await supabase
+  const { data: member, error: memberError } = await supabase
     .from('workspace_members')
     .select('workspace_id, workspaces(name, timezone)')
     .eq('user_id', user.id)
     .limit(1)
     .maybeSingle()
+  // Un fallo de la base de datos NO es "sin acceso": se lanza para mostrar el
+  // error (si no, panel y login se redirigirían el uno al otro sin fin).
+  if (memberError) throw new DatabaseUnavailableError(memberError.message)
   if (!member) return null
 
-  const { data: settings } = await supabase
+  const { data: settings, error: settingsError } = await supabase
     .from('settings')
     .select('*')
     .eq('workspace_id', member.workspace_id)
-    .single()
+    .maybeSingle()
+  if (settingsError) throw new DatabaseUnavailableError(settingsError.message)
   if (!settings) return null
 
   return {

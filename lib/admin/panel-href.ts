@@ -8,7 +8,7 @@ export type PanelKey = 'alumnos' | 'cobros' | 'ajustes' | 'pendientes'
 /** Parámetros del calendario que se conservan al abrir y cerrar paneles. */
 const CALENDAR_KEYS = ['v', 'd'] as const
 /** Parámetros propios de los paneles (se quitan al cerrar). */
-const PANEL_KEYS = ['panel', 'alumno', 'p', 'from', 'to'] as const
+const PANEL_KEYS = ['panel', 'alumno', 'p', 'from', 'to', 'video', 'video_msg'] as const
 
 type Params = Record<string, string | undefined | null>
 

@@ -25,9 +25,27 @@ usuario anónimo sin acceso.
 | Clave | Dónde | Exposición |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | App (navegador y servidor) | Públicas por diseño; la seguridad la da RLS |
-| `SUPABASE_SERVICE_ROLE_KEY` | Sólo `scripts/create-admin.mjs`, en el equipo de quien administra | **Nunca** en el navegador, en Git ni con prefijo `NEXT_PUBLIC_`. No hace falta en Vercel |
+| `SUPABASE_SERVICE_ROLE_KEY` | `scripts/create-admin.mjs` y, **sólo si se usan Zoom/Meet**, el servidor (Vercel) | **Nunca** en el navegador, en Git ni con prefijo `NEXT_PUBLIC_`. En la app sólo la usa `lib/supabase/admin.ts` (`server-only`) |
+| `VIDEO_TOKEN_KEY` | Servidor | Cifra los tokens OAuth de Zoom/Google (AES-256-GCM) |
+| `ZOOM_*`, `GOOGLE_*` | Servidor | Secretos de las apps OAuth de la profesora; el del webhook verifica la firma de Zoom |
 
 `.env*` está en `.gitignore` (salvo `.env.example`, sin secretos).
+
+## Videollamadas (Zoom / Google Meet)
+
+- **Única excepción a «nada de `service_role` en la app»**: `lib/supabase/admin.ts`, usado sólo
+  por el webhook de Zoom (llega sin sesión) y para leer/guardar tokens. Cada uso filtra por un
+  `workspace_id` ya verificado (sesión de la profesora o cuenta de Zoom conectada).
+- **Tokens OAuth cifrados** con AES-256-GCM antes de guardarse en `video_credentials`. Esa tabla
+  tiene RLS sin políticas: ni anónimos ni la propia profesora pueden leerla desde el navegador.
+- **OAuth con `state`** en cookie `httpOnly` de un solo uso (10 min) contra CSRF. Permisos
+  mínimos: Google sólo ve las reuniones de las salas creadas por la app.
+- **Webhook de Zoom**: se rechaza (401) sin firma HMAC válida o con más de 5 minutos de
+  antigüedad (evita reenvíos). Sólo se guardan eventos de salas de alumnos.
+- **Desconectar** revoca el permiso en Zoom/Google (si se puede) y borra tokens y conexión.
+- **Privacidad**: se guarda entrada/salida y nombre visible; sin emails, grabaciones ni contenido.
+  Hay que **informar a los alumnos** de que se registra la conexión a la clase y decidir cuánto
+  tiempo se conserva (hoy no se borra sola; ver `ROADMAP.md`).
 
 ## Cabeceras y SEO
 

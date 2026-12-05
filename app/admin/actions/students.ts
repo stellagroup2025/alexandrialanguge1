@@ -5,6 +5,8 @@ import { normalizePhone } from '@/lib/admin/whatsapp'
 import { createSeries } from '@/lib/admin/series'
 import { todayIso } from '@/lib/admin/dates'
 import { dbErrorMessage } from '@/lib/admin/errors'
+import { createStudentRoom, integrationErrorMessage } from '@/lib/integrations/service'
+import { PROVIDER_LABEL } from '@/lib/integrations/config'
 import { cents, duration, fail, hhmm, isoDate, optionalText, optionalUrl, runAction, uuid } from './shared'
 
 const phone = z
@@ -54,7 +56,7 @@ const studentSchema = z.object({
 })
 
 export type SaveStudentResult =
-  | { ok: true; id: string; created?: number; overlaps?: { name: string; time: string }[] }
+  | { ok: true; id: string; created?: number; overlaps?: { name: string; time: string }[]; room?: string }
   | { ok: false; error: string; code?: string }
 
 export async function saveStudentAction(input: z.input<typeof studentSchema>): Promise<SaveStudentResult> {
@@ -110,6 +112,19 @@ export async function saveStudentAction(input: z.input<typeof studentSchema>): P
       .single()
     if (error || !created) return fail(error)
 
+    // Sala de videollamada automática (si está activada en Ajustes). Si falla,
+    // el alumno queda creado igualmente y se avisa.
+    let room: string | undefined
+    const auto = ctx.settings.auto_meeting_provider
+    if (auto && !d.meetingUrl) {
+      try {
+        await createStudentRoom(ctx, created.id, auto)
+        room = `Sala de ${PROVIDER_LABEL[auto]} creada.`
+      } catch (e) {
+        room = `Atención: no se pudo crear la sala de ${PROVIDER_LABEL[auto]} (${integrationErrorMessage(e)})`
+      }
+    }
+
     if (d.schedule) {
       const r = await createSeries(ctx, {
         studentId: created.id,
@@ -124,9 +139,9 @@ export async function saveStudentAction(input: z.input<typeof studentSchema>): P
         lessonType: d.schedule.lessonType,
       })
       if (!r.ok) return { ok: false, error: `Alumno creado, pero no se pudo crear el horario: ${r.error}` }
-      return { ok: true, id: created.id, created: r.created, overlaps: r.overlaps }
+      return { ok: true, id: created.id, created: r.created, overlaps: r.overlaps, room }
     }
-    return { ok: true, id: created.id }
+    return { ok: true, id: created.id, room }
   })
 }
 

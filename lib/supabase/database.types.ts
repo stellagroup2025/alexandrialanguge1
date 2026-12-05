@@ -391,6 +391,70 @@ export type Database = {
           },
         ]
       }
+      meeting_participations: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          external_meeting_id: string
+          id: string
+          is_host: boolean
+          joined_at: string
+          left_at: string | null
+          participant_key: string
+          provider: Database["public"]["Enums"]["video_provider"]
+          student_id: string | null
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          external_meeting_id: string
+          id?: string
+          is_host?: boolean
+          joined_at: string
+          left_at?: string | null
+          participant_key: string
+          provider: Database["public"]["Enums"]["video_provider"]
+          student_id?: string | null
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          external_meeting_id?: string
+          id?: string
+          is_host?: boolean
+          joined_at?: string
+          left_at?: string | null
+          participant_key?: string
+          provider?: Database["public"]["Enums"]["video_provider"]
+          student_id?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_participations_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "student_balances"
+            referencedColumns: ["student_id"]
+          },
+          {
+            foreignKeyName: "meeting_participations_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_participations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       message_logs: {
         Row: {
           body: string
@@ -859,6 +923,9 @@ export type Database = {
       }
       settings: {
         Row: {
+          auto_meeting_provider:
+            | Database["public"]["Enums"]["video_provider"]
+            | null
           business_name: string
           default_country_code: string
           default_duration_min: number
@@ -870,6 +937,9 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          auto_meeting_provider?:
+            | Database["public"]["Enums"]["video_provider"]
+            | null
           business_name?: string
           default_country_code?: string
           default_duration_min?: number
@@ -881,6 +951,9 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          auto_meeting_provider?:
+            | Database["public"]["Enums"]["video_provider"]
+            | null
           business_name?: string
           default_country_code?: string
           default_duration_min?: number
@@ -989,6 +1062,8 @@ export type Database = {
           last_name: string
           lead_id: string | null
           level: string | null
+          meeting_external_id: string | null
+          meeting_provider: Database["public"]["Enums"]["video_provider"] | null
           meeting_url: string | null
           monthly_fee_cents: number | null
           payer_name: string | null
@@ -1015,6 +1090,10 @@ export type Database = {
           last_name?: string
           lead_id?: string | null
           level?: string | null
+          meeting_external_id?: string | null
+          meeting_provider?:
+            | Database["public"]["Enums"]["video_provider"]
+            | null
           meeting_url?: string | null
           monthly_fee_cents?: number | null
           payer_name?: string | null
@@ -1041,6 +1120,10 @@ export type Database = {
           last_name?: string
           lead_id?: string | null
           level?: string | null
+          meeting_external_id?: string | null
+          meeting_provider?:
+            | Database["public"]["Enums"]["video_provider"]
+            | null
           meeting_url?: string | null
           monthly_fee_cents?: number | null
           payer_name?: string | null
@@ -1103,6 +1186,76 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "workspaces"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      video_connections: {
+        Row: {
+          account_email: string | null
+          account_id: string | null
+          connected_at: string
+          connected_by: string | null
+          last_error: string | null
+          last_sync_at: string | null
+          provider: Database["public"]["Enums"]["video_provider"]
+          workspace_id: string
+        }
+        Insert: {
+          account_email?: string | null
+          account_id?: string | null
+          connected_at?: string
+          connected_by?: string | null
+          last_error?: string | null
+          last_sync_at?: string | null
+          provider: Database["public"]["Enums"]["video_provider"]
+          workspace_id: string
+        }
+        Update: {
+          account_email?: string | null
+          account_id?: string | null
+          connected_at?: string
+          connected_by?: string | null
+          last_error?: string | null
+          last_sync_at?: string | null
+          provider?: Database["public"]["Enums"]["video_provider"]
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_connections_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      video_credentials: {
+        Row: {
+          provider: Database["public"]["Enums"]["video_provider"]
+          token_ciphertext: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          provider: Database["public"]["Enums"]["video_provider"]
+          token_ciphertext: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          provider?: Database["public"]["Enums"]["video_provider"]
+          token_ciphertext?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_credentials_workspace_id_provider_fkey"
+            columns: ["workspace_id", "provider"]
+            isOneToOne: true
+            referencedRelation: "video_connections"
+            referencedColumns: ["workspace_id", "provider"]
           },
         ]
       }
@@ -1438,6 +1591,7 @@ export type Database = {
         | "adjustment"
       recurrence_freq: "weekly" | "biweekly" | "custom"
       student_status: "active" | "paused" | "archived"
+      video_provider: "zoom" | "google_meet"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1604,6 +1758,7 @@ export const Constants = {
       ],
       recurrence_freq: ["weekly", "biweekly", "custom"],
       student_status: ["active", "paused", "archived"],
+      video_provider: ["zoom", "google_meet"],
     },
   },
 } as const
