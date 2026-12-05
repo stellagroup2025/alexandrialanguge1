@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Unitarias (Vitest) | `npm test` | 48/48 |
 | Base de datos (pgTAP) | `npm run test:db` | 48/48 |
-| Extremo a extremo (Playwright) | `npm run test:e2e` | 11/11 |
+| Extremo a extremo (Playwright) | `npm run test:e2e` | 13/13 |
 | Tipos | `npm run typecheck` | Sólo fallan 6 errores previos en `components/loading-indicator.tsx` (no usado) |
 | Lint del panel | `npm run lint:panel` | Sin errores ni avisos |
 | Lint completo | `npm run lint` | 17 errores y 4 avisos, todos en archivos públicos previos |
@@ -43,9 +43,11 @@ npm run test:e2e
 ```
 
 - `acceso.spec.ts`: rutas protegidas, cabeceras noindex/no-store, `robots.txt`, CSV sin sesión,
-  credenciales incorrectas, login y vuelta a la página pedida.
-- `finalizar.spec.ts`: finalizar la clase de hoy con Bizum → "Realizada" y "Cobrada".
-- `movil.spec.ts`: navegación inferior y ningún desbordamiento horizontal en las 5 pantallas.
+  credenciales incorrectas, un enlace a un panel sobrevive al login, rutas antiguas → panel.
+- `finalizar.spec.ts`: tocar la clase de hoy en el calendario → Finalizar con Bizum → el bloque
+  pasa a "✓ Cobrada"; tocar un hueco libre abre "Nueva clase" con esa hora.
+- `movil.spec.ts`: cabecera, tira de días y botón + visibles; ningún desbordamiento horizontal en
+  las vistas y paneles.
 - `web-publica.spec.ts`: las 4 páginas públicas responden, sin noindex ni enlaces al panel.
 
 **Aviso**: la salida de Playwright se guarda en la carpeta temporal del sistema. Si se guardara
@@ -60,8 +62,9 @@ producción final se comparó título, texto visible, metaetiquetas y enlaces `<
 
 ## Pruebas manuales hechas en el navegador
 
-Login, Hoy, finalizar con Bizum, agenda semana/mes, alta de alumno con horario desde móvil,
-enlace de WhatsApp, cobros, generación de mensualidades, exportación CSV, ajustes.
+Login; calendario en semana (ordenador) y día (móvil); tocar una clase y finalizarla con Bizum;
+"Ver todo sobre el alumno"; panel de cobros; tocar un hueco → "+ Nuevo alumno…" → alumno y clase
+creados en ese hueco. En versiones anteriores: WhatsApp, mensualidades, CSV, ajustes.
 
 ## No cubierto todavía
 

@@ -7,35 +7,47 @@ El panel sustituye a la libreta, el calendario del móvil y las notas de "quién
 
 ## Principios
 
-1. **La agenda manda.** Lo primero que se ve es la próxima clase y las de hoy.
-2. **Finalizar una clase en dos toques**: "Finalizar" → (opción de cobro ya precargada) → "Confirmar".
-3. **Ningún dato de dinero se borra.** Los cobros y cargos erróneos se anulan con motivo y quedan
-   en el historial.
-4. **El estado no depende sólo del color**: cada estado lleva texto ("Cobrada", "Pendiente"…).
-   Verde = hecho/cobrado, ámbar = pendiente, rojo = error/no asistió, gris = secundario.
-5. **Honestidad**: abrir WhatsApp no significa que el mensaje se haya enviado; Bizum no se detecta
+1. **Una sola pantalla: el calendario.** Todo se controla desde él. No hay secciones al mismo
+   nivel que obliguen a saltar de pantalla en pantalla; lo demás se abre en paneles encima del
+   calendario y al cerrarlos se vuelve exactamente donde se estaba.
+2. **Tocar es actuar**: tocar una clase abre todas sus acciones; tocar un hueco libre crea una
+   clase en ese día y hora (y, si hace falta, el alumno nuevo en el mismo paso).
+3. **Finalizar una clase en tres toques**: clase → "Finalizar" → "Confirmar" (la forma de cobro ya
+   viene elegida).
+4. **Ningún dato de dinero se borra.** Los cobros y cargos erróneos se anulan con motivo.
+5. **El estado no depende sólo del color**: cada clase lleva su texto ("✓ Cobrada", "Sin
+   finalizar", "Pendiente 20 €"…). Verde = hecho/cobrado, ámbar = pendiente, rojo = no asistió,
+   gris = cancelada.
+6. **Honestidad**: abrir WhatsApp no significa que el mensaje se haya enviado; Bizum no se detecta
    solo; el CSV no es una factura.
 
-## Pantallas
+## La pantalla
 
-| Ruta | Para qué |
+```
+┌ Logo ─────────────────────────────── Alumnos · Cobros · ⚙ ┐
+│ [5 sin finalizar] [Te deben 40 €] [Cobrado este mes …] …  │  ← avisos: cada uno abre su panel
+│ ‹ › Hoy   Lun 30 nov – dom 6 dic        Día|Semana|Mes  +  │
+│ ┌──────── calendario (semana en ordenador, día en móvil) ┐ │
+│ │ bloques de clase con color + texto; huecos tocables     │ │
+│ └─────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────┘
+```
+
+| Qué tocas | Qué se abre (encima del calendario) |
 | --- | --- |
-| `/admin/login` | Acceso con email y contraseña. Sin registro público |
-| `/admin/recuperar`, `/admin/restablecer` | Recuperar y cambiar la contraseña |
-| `/admin` (Hoy) | Próxima clase, navegación por días, hasta 4 indicadores, avisos y agenda del día con acciones rápidas |
-| `/admin/agenda` | Vistas día, semana, mes, lista y "pendientes de finalizar"; nueva clase, recurrencias |
-| `/admin/alumnos` | Búsqueda y filtros (activos, en pausa, archivados, con deuda); alta de alumno con horario fijo en un solo paso |
-| `/admin/alumnos/[id]` | Ficha: saldo, notas, próximas clases, horario fijo, bonos, movimientos, historial y mensajes |
-| `/admin/cobros` | Periodo (semana, mes, mes anterior, rango), cobrado/pendiente, deudores, por método y alumno, mensualidades, exportar CSV |
-| `/admin/ajustes` | Preferencias, vacaciones, bonos, plantillas de WhatsApp, cuenta |
+| Una clase | Sus acciones: finalizar, cobrar, WhatsApp, videollamada, confirmar, mover, duplicar, cancelar, reabrir, y "Ver todo sobre el alumno" |
+| Un hueco libre / botón + | Nueva clase en ese día y hora; desde el selector, "+ Nuevo alumno…" crea el alumno y su clase (una vez, semanal o quincenal) |
+| Aviso "sin finalizar" | Lista de clases pasadas sin cerrar, para finalizarlas una tras otra |
+| Aviso "Te deben" / Cobros | Quién debe (con botón de cobrar), lo cobrado por periodo, mensualidades, CSV |
+| Aviso de bono bajo / un alumno | Todo sobre el alumno: saldo, bono, próximas clases, horario fijo, pagos, historial |
+| Alumnos | Buscador y filtros (activos, deben, en pausa, archivados) y alta |
+| ⚙ Ajustes | Preferencias, vacaciones, bonos, plantillas de WhatsApp, cuenta |
 
-Navegación: barra lateral en escritorio y barra inferior en móvil.
+Cada panel tiene su dirección (`/admin?panel=cobros`, `/admin?alumno=…`), así que el botón
+"atrás" del móvil lo cierra y se puede recargar sin perder el sitio. Las rutas antiguas
+(`/admin/agenda`, `/admin/alumnos`, `/admin/cobros`, `/admin/ajustes`) redirigen a su panel.
 
-## Acciones rápidas en cada clase
-
-Finalizar · Cobrar · Confirmar (confirmada / cambio pedido / no confirmada) · WhatsApp ·
-Videollamada · Editar/Reprogramar · Cancelar (esta o la serie) · Eliminar (sólo programadas) ·
-Reabrir (deshace una finalización, revirtiendo cargo, pago o consumo de bono).
+Acceso: `/admin/login`, `/admin/recuperar`, `/admin/restablecer`.
 
 ## Opciones al finalizar
 

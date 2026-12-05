@@ -9,6 +9,7 @@
 - [x] Fase 4 — Alumnos (alta con horario, ficha, archivar), cobros, bonos, ajustes, devoluciones.
 - [x] Fase 5 — Cobros por periodo, mensualidades, deudores, CSV, plantillas y registro de WhatsApp.
 - [x] Fase 6 (parcial) — Manifest instalable (sin service worker, por decisión).
+- [x] Rediseño: una sola pantalla (calendario) con paneles encima, a petición de la propietaria.
 - [x] Fase 7 (parcial) — Vitest, Playwright, pgTAP, ESLint del panel, build, documentación.
 
 ## Pendiente

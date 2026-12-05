@@ -14,7 +14,7 @@
 ## Clases
 
 - Estados: programada, realizada, cancelada, no asistió. "Sin finalizar" = programada cuya hora ya
-  pasó (aviso en Hoy y en Agenda → Pendientes).
+  pasó (aviso «sin finalizar» encima del calendario, que abre la lista para cerrarlas).
 - Confirmación (informativa): sin confirmar, confirmada, rechazada, cambio pedido.
 - Al crear o mover una clase se avisa si se solapa con otra; se puede guardar igualmente.
 - Una clase realizada no se edita: primero se **reabre** (se revierte lo que generó al finalizar).

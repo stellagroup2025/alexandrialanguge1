@@ -26,6 +26,9 @@ chocar con otros proyectos. Instalar con npm (`.npmrc` tiene `legacy-peer-deps`)
 
 ## Reglas del panel
 
+- **Una sola pantalla**: todo se controla desde el calendario (`/admin`). Nada de pantallas nuevas
+  al mismo nivel: lo nuevo va como acción en la clase/hueco o como panel por URL
+  (`components/admin/panels/`, `lib/admin/panel-href.ts`).
 - **Dinero**: siempre en céntimos enteros (`lib/admin/money.ts`). Nunca un booleano `paid`.
   Nunca borrar cargos ni pagos: anular con motivo. Toda escritura de dinero va por una función
   `SECURITY DEFINER` en `supabase/migrations/*_functions.sql` (bloqueo del alumno, pertenencia,

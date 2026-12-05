@@ -2,18 +2,17 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { CalendarDays, Home, LogOut, Settings, Users, Wallet, WifiOff } from 'lucide-react'
+import { Settings, Users, Wallet, WifiOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { signOutAction } from '@/app/admin/actions/settings'
+import type { PanelKey } from '@/lib/admin/panel-href'
+import { usePanelLinks } from './panel-sheet'
 
-const NAV = [
-  { href: '/admin', label: 'Hoy', icon: Home, exact: true },
-  { href: '/admin/agenda', label: 'Agenda', icon: CalendarDays },
-  { href: '/admin/alumnos', label: 'Alumnos', icon: Users },
-  { href: '/admin/cobros', label: 'Cobros', icon: Wallet },
-  { href: '/admin/ajustes', label: 'Ajustes', icon: Settings },
+const NAV: { key: PanelKey; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { key: 'alumnos', label: 'Alumnos', icon: Users },
+  { key: 'cobros', label: 'Cobros', icon: Wallet },
+  { key: 'ajustes', label: 'Ajustes', icon: Settings },
 ]
 
 function useOnline() {
@@ -31,83 +30,45 @@ function useOnline() {
   return online
 }
 
+/** Una sola pantalla: cabecera mínima y el calendario. El resto se abre encima. */
 export function AdminShell({ children, workspaceName }: { children: React.ReactNode; workspaceName: string }) {
-  const pathname = usePathname()
   const online = useOnline()
-  const isActive = (href: string, exact?: boolean) => (exact ? pathname === href : pathname.startsWith(href))
+  const links = usePanelLinks()
+  const current = useSearchParams().get('panel')
 
   return (
-    <div className='min-h-screen md:flex'>
-      {/* Navegación lateral (escritorio) */}
-      <aside className='hidden md:flex md:w-56 lg:w-60 flex-col border-r bg-white sticky top-0 h-screen'>
-        <div className='flex items-center gap-2 px-5 h-16 border-b'>
-          <Image src='/LogoAlexandria.png' alt='' width={32} height={32} className='w-8 h-8 object-contain' />
-          <div className='min-w-0'>
-            <p className='text-sm font-semibold leading-tight truncate'>{workspaceName || 'Panel'}</p>
-            <p className='text-xs text-muted-foreground'>Panel privado</p>
-          </div>
-        </div>
-        <nav aria-label='Panel' className='flex-1 p-3 space-y-1'>
-          {NAV.map((item) => {
-            const active = isActive(item.href, item.exact)
-            return (
+    <div className='min-h-screen'>
+      <header className='sticky top-0 z-30 border-b bg-white/95 backdrop-blur'>
+        <div className='mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:px-6'>
+          <Link href={links.calendar()} scroll={false} className='flex min-w-0 items-center gap-2' aria-label='Calendario'>
+            <Image src='/LogoAlexandria.png' alt='' width={32} height={32} className='h-8 w-8 object-contain' />
+            <span className='hidden sm:block truncate text-sm font-semibold'>{workspaceName || 'Panel'}</span>
+          </Link>
+          <nav aria-label='Panel' className='ml-auto flex items-center gap-1'>
+            {NAV.map((item) => (
               <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? 'page' : undefined}
+                key={item.key}
+                href={links.panel(item.key)}
+                scroll={false}
+                aria-current={current === item.key ? 'page' : undefined}
                 className={cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
-                  active ? 'bg-primary text-primary-foreground' : 'text-foreground/80 hover:bg-accent',
+                  'flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium',
+                  current === item.key ? 'bg-primary text-primary-foreground' : 'text-foreground/80 hover:bg-accent',
                 )}
               >
                 <item.icon className='h-4 w-4' aria-hidden />
-                {item.label}
+                <span className={item.key === 'ajustes' ? 'sr-only sm:not-sr-only' : undefined}>{item.label}</span>
               </Link>
-            )
-          })}
-        </nav>
-        <form action={signOutAction} className='p-3 border-t'>
-          <button
-            type='submit'
-            className='flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground hover:bg-accent'
-          >
-            <LogOut className='h-4 w-4' aria-hidden /> Cerrar sesión
-          </button>
-        </form>
-      </aside>
-
-      <div className='flex-1 min-w-0'>
+            ))}
+          </nav>
+        </div>
         {!online && (
-          <div role='status' className='sticky top-0 z-40 flex items-center justify-center gap-2 bg-amber-100 text-amber-900 text-sm py-2 px-4'>
+          <div role='status' className='flex items-center justify-center gap-2 bg-amber-100 text-amber-900 text-sm py-2 px-4'>
             <WifiOff className='h-4 w-4' aria-hidden /> Sin conexión: los cambios no se guardarán hasta que vuelva.
           </div>
         )}
-        <main className='mx-auto w-full max-w-5xl px-4 sm:px-6 pt-4 md:pt-8 pb-safe-nav'>{children}</main>
-      </div>
-
-      {/* Navegación inferior (móvil) */}
-      <nav
-        aria-label='Panel'
-        className='bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 border-t bg-white/95 backdrop-blur grid grid-cols-5'
-      >
-        {NAV.map((item) => {
-          const active = isActive(item.href, item.exact)
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'flex flex-col items-center justify-center gap-0.5 py-2 min-h-[56px] text-[11px] font-medium',
-                active ? 'text-primary' : 'text-muted-foreground',
-              )}
-            >
-              <item.icon className={cn('h-5 w-5', active && 'stroke-[2.5]')} aria-hidden />
-              {item.label}
-            </Link>
-          )
-        })}
-      </nav>
+      </header>
+      <main className='mx-auto w-full max-w-6xl px-3 sm:px-6 pt-3 md:pt-5 pb-24'>{children}</main>
     </div>
   )
 }

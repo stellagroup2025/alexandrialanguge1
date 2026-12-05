@@ -15,9 +15,12 @@ app/
     login/ recuperar/ restablecer/ auth/callback/   ← acceso (públicas dentro de /admin)
     manifest.webmanifest/route.ts
     (panel)/                     ← grupo protegido: requireAdmin + AdminShell
-      page.tsx (Hoy) agenda/ alumnos/ alumnos/[id]/ cobros/ cobros/exportar/ ajustes/
+      page.tsx                   ← LA pantalla: calendario + avisos + panel según la URL
+      cobros/exportar/route.ts   ← CSV
+      agenda/ alumnos/ alumnos/[id]/ cobros/ ajustes/   ← sólo redirigen a su panel
     actions/                     ← Server Actions ('use server')
-components/admin/                ← componentes de cliente del panel
+components/admin/                ← componentes del panel (calendar.tsx, lesson-card.tsx, diálogos…)
+components/admin/panels/         ← paneles de servidor que se abren sobre el calendario
 lib/admin/                       ← lógica pura (fechas, dinero, WhatsApp, CSV) y consultas
 lib/supabase/                    ← clientes de Supabase (servidor, navegador, middleware) y tipos
 middleware.ts                    ← sólo /admin
@@ -56,6 +59,14 @@ FinishLessonDialog (cliente)
   → toast con el resultado; si se repite el envío, devuelve la misma respuesta
 ```
 
+## Una pantalla con paneles
+
+`app/admin/(panel)/page.tsx` siempre pinta el calendario (`components/admin/calendar.tsx`) y, si la
+URL lo pide, un panel encima: `?alumno=<id>`, `?panel=alumnos|cobros|ajustes|pendientes`. Los
+paneles son componentes de servidor (consultan Supabase directamente) envueltos en `PanelSheet`
+(cliente), que al cerrarse vuelve a la URL del calendario conservando vista y fecha (`v`, `d`).
+Los enlaces se construyen con `lib/admin/panel-href.ts` / `usePanelLinks()`.
+
 ## Decisiones clave
 
 | Decisión | Motivo |
@@ -70,4 +81,5 @@ FinishLessonDialog (cliente)
 | Sin service worker | Para no guardar en caché del dispositivo datos personales ni económicos. Sólo manifest (instalable) |
 | Tema del panel con `.admin-root` y `body:has(.admin-root)` | Los diálogos se montan en un portal fuera del árbol; así heredan el tema sin tocar los estilos públicos |
 | `NEXT_DIST_DIR` opcional | Permite un segundo servidor de desarrollo en la misma carpeta sin pisar `.next` |
+| Una sola pantalla (calendario) y paneles por URL | Petición expresa: control simple desde una interfaz tipo calendario. Paneles por URL para que "atrás" los cierre y se puedan recargar |
 | Clases individuales (un alumno por clase) | El negocio es de clases particulares. Las clases en grupo quedan en el roadmap (`lesson_participants`) |

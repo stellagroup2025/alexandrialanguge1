@@ -46,6 +46,7 @@ import { PaymentDialog } from './payment-dialog'
 import { Field, Sheet, StatusPill } from './ui'
 import { useServerAction } from './use-server-action'
 import { WhatsAppDialog } from './whatsapp-dialog'
+import { usePanelLinks } from './panel-sheet'
 
 const CONFIRM_TONE: Record<string, Tone> = {
   unconfirmed: 'neutral',
@@ -64,6 +65,7 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
   const [reason, setReason] = useState('')
   const [cancelScope, setCancelScope] = useState<'single' | 'series'>('single')
   const { run, pending } = useServerAction()
+  const links = usePanelLinks()
 
   const s = lesson.student
   const status = lessonStatusState(lesson.status, lesson.starts_at)
@@ -141,7 +143,7 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
         <div className='min-w-0 flex-1'>
           <div className='flex items-start justify-between gap-2'>
             <div className='min-w-0'>
-              <Link href={`/admin/alumnos/${s.id}`} className='font-semibold hover:underline truncate block'>
+              <Link href={links.student(s.id)} scroll={false} className='font-semibold hover:underline truncate block'>
                 {studentName(s)}
               </Link>
               <p className='text-sm text-muted-foreground truncate'>
@@ -186,7 +188,7 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
                   <Copy /> Duplicar
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link href={`/admin/alumnos/${s.id}`}>
+                  <Link href={links.student(s.id)} scroll={false}>
                     <User /> Ficha del alumno
                   </Link>
                 </DropdownMenuItem>

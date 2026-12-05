@@ -66,7 +66,9 @@ export function LessonFormDialog({
   students,
   timezone,
   defaultDate,
+  defaultTime,
   defaults,
+  onNewStudent,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -75,7 +77,10 @@ export function LessonFormDialog({
   students: StudentOption[]
   timezone: string
   defaultDate?: string
+  defaultTime?: string
   defaults: { priceCents: number; durationMin: number }
+  /** Si se indica, el selector ofrece "Nuevo alumno…" (alta sin salir del calendario). */
+  onNewStudent?: (date: string, time: string) => void
 }) {
   const { run, pending } = useServerAction()
   const [studentId, setStudentId] = useState('')
@@ -99,7 +104,7 @@ export function LessonFormDialog({
       mode === 'duplicate' && parts ? addDays(parts.date, 7) : (parts?.date ?? defaultDate ?? todayIso(timezone))
     setStudentId(initial?.studentId ?? '')
     setDate(baseDate)
-    setTime(parts?.time ?? '17:00')
+    setTime(parts?.time ?? defaultTime ?? '17:00')
     const st = students.find((x) => x.id === initial?.studentId)
     setDuration(initial?.durationMin ?? st?.default_duration_min ?? defaults.durationMin)
     setPrice(initial?.priceCents ?? st?.default_price_cents ?? defaults.priceCents)
@@ -114,6 +119,10 @@ export function LessonFormDialog({
   }, [open])
 
   function pickStudent(id: string) {
+    if (id === '__new') {
+      onNewStudent?.(date, time)
+      return
+    }
     setStudentId(id)
     const s = students.find((x) => x.id === id)
     if (s && mode === 'create') {
@@ -180,6 +189,7 @@ export function LessonFormDialog({
         <Field label='Alumno' htmlFor='lf-student'>
           <NativeSelect id='lf-student' value={studentId} onChange={(e) => pickStudent(e.target.value)}>
             <option value=''>Elige alumno…</option>
+            {onNewStudent && <option value='__new'>+ Nuevo alumno…</option>}
             {students.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.first_name} {s.last_name}

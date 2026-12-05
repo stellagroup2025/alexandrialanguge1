@@ -40,7 +40,8 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone()
     url.pathname = '/admin/login'
     url.search = ''
-    if (path !== '/admin') url.searchParams.set('next', path)
+    const target = path + request.nextUrl.search
+    if (target !== '/admin') url.searchParams.set('next', target)
     const redirect = NextResponse.redirect(url)
     response.cookies.getAll().forEach((c) => redirect.cookies.set(c))
     return withNoIndex(redirect)

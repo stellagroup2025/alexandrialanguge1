@@ -7,11 +7,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { saveStudentAction } from '@/app/admin/actions/students'
+import { saveLessonAction } from '@/app/admin/actions/lessons'
 import { BILLING_MODE_LABEL, LEVELS, PAYMENT_METHOD_LABEL, RECEIVED_METHODS, type BillingMode } from '@/lib/admin/labels'
 import { isoWeekday, todayIso } from '@/lib/admin/dates'
 import { Field, MoneyInput, NativeSelect, Sheet } from './ui'
 import { WeekdayPicker } from './lesson-form-dialog'
 import { useServerAction } from './use-server-action'
+import { usePanelLinks } from './panel-sheet'
 
 export type StudentFormValues = {
   id?: string
@@ -38,31 +40,40 @@ export function StudentFormDialog({
   initial,
   timezone,
   defaults,
+  slot,
+  stayAfterCreate,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   initial?: StudentFormValues
   timezone: string
   defaults: { priceCents: number; durationMin: number }
+  /** Hueco del calendario desde el que se crea: precarga su primera clase. */
+  slot?: { date: string; time: string }
+  /** No abrir la ficha al crear (se queda en el calendario). */
+  stayAfterCreate?: boolean
 }) {
   const router = useRouter()
+  const links = usePanelLinks()
   const { run, pending } = useServerAction()
   const isEdit = !!initial?.id
   const [v, setV] = useState<StudentFormValues>(() => blank(defaults))
   const [withSchedule, setWithSchedule] = useState(false)
   const [weekdays, setWeekdays] = useState<number[]>([])
   const [time, setTime] = useState('17:00')
-  const [freq, setFreq] = useState<'weekly' | 'biweekly'>('weekly')
+  const [freq, setFreq] = useState<'once' | 'weekly' | 'biweekly'>('weekly')
   const [startsOn, setStartsOn] = useState(todayIso(timezone))
   const [showMore, setShowMore] = useState(false)
 
   useEffect(() => {
     if (open) {
       setV(initial ?? blank(defaults))
-      setWithSchedule(false)
-      const t = todayIso(timezone)
+      setWithSchedule(!!slot)
+      const t = slot?.date ?? todayIso(timezone)
       setStartsOn(t)
       setWeekdays([isoWeekday(t)])
+      setTime(slot?.time ?? '17:00')
+      setFreq(slot ? 'once' : 'weekly')
       setShowMore(!!initial?.payer_name || !!initial?.goals)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -91,7 +102,7 @@ export function StudentFormDialog({
           payerName: v.payer_name,
           payerPhone: v.payer_phone,
           schedule:
-            !isEdit && withSchedule
+            !isEdit && withSchedule && freq !== 'once'
               ? { freq, intervalWeeks: freq === 'biweekly' ? 2 : 1, weekdays, time, startsOn, lessonType: 'Individual' }
               : null,
         }),
@@ -106,10 +117,31 @@ export function StudentFormDialog({
             : null,
       },
     )
-    if (r?.ok) {
-      onOpenChange(false)
-      if (!isEdit && 'id' in r) router.push(`/admin/alumnos/${r.id}`)
+    if (!r?.ok) return
+    // "Sólo esta clase": se crea el alumno y luego su clase suelta.
+    if (!isEdit && withSchedule && freq === 'once' && 'id' in r && r.id) {
+      const lr = await run(
+        () =>
+          saveLessonAction({
+            id: null,
+            studentId: r.id as string,
+            date: startsOn,
+            time,
+            durationMin: v.default_duration_min,
+            priceCents: v.default_price_cents,
+            lessonType: 'Individual',
+            meetingUrl: null,
+            notes: null,
+            scope: 'single',
+            repeat: { freq: 'none', intervalWeeks: 1, weekdays: [isoWeekday(startsOn)], until: null },
+            force: true,
+          }),
+        { success: 'Clase creada.' },
+      )
+      if (!lr?.ok) return
     }
+    onOpenChange(false)
+    if (!isEdit && !stayAfterCreate && 'id' in r && r.id) router.push(links.student(r.id as string), { scroll: false })
   }
 
   return (
@@ -187,22 +219,23 @@ export function StudentFormDialog({
           <fieldset className='space-y-3 rounded-xl border p-3'>
             <label className='flex items-center gap-2 text-sm font-medium'>
               <input type='checkbox' checked={withSchedule} onChange={(e) => setWithSchedule(e.target.checked)} />
-              Programar sus clases fijas ahora
+              {slot ? 'Crear también su clase' : 'Programar sus clases fijas ahora'}
             </label>
             {withSchedule && (
               <>
-                <WeekdayPicker value={weekdays} onChange={setWeekdays} />
+                {freq !== 'once' && <WeekdayPicker value={weekdays} onChange={setWeekdays} />}
                 <div className='grid grid-cols-3 gap-3'>
                   <Field label='Hora' htmlFor='st-time'>
                     <Input id='st-time' type='time' step={300} value={time} onChange={(e) => setTime(e.target.value)} className='h-11' />
                   </Field>
                   <Field label='Frecuencia' htmlFor='st-freq'>
-                    <NativeSelect id='st-freq' value={freq} onChange={(e) => setFreq(e.target.value as 'weekly' | 'biweekly')}>
+                    <NativeSelect id='st-freq' value={freq} onChange={(e) => setFreq(e.target.value as 'once' | 'weekly' | 'biweekly')}>
+                      <option value='once'>Sólo una vez</option>
                       <option value='weekly'>Semanal</option>
                       <option value='biweekly'>Quincenal</option>
                     </NativeSelect>
                   </Field>
-                  <Field label='Empieza' htmlFor='st-start'>
+                  <Field label={freq === 'once' ? 'Día' : 'Empieza'} htmlFor='st-start'>
                     <Input id='st-start' type='date' value={startsOn} onChange={(e) => setStartsOn(e.target.value)} className='h-11' />
                   </Field>
                 </div>
@@ -240,7 +273,7 @@ export function StudentFormDialog({
           <Button
             className='h-12 rounded-full sm:flex-1 text-base'
             onClick={submit}
-            disabled={pending || !v.first_name.trim() || (withSchedule && weekdays.length === 0)}
+            disabled={pending || !v.first_name.trim() || (withSchedule && freq !== 'once' && weekdays.length === 0)}
           >
             {pending && <Loader2 className='animate-spin' aria-hidden />}
             {isEdit ? 'Guardar cambios' : 'Crear alumno'}

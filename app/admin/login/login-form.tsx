@@ -10,7 +10,8 @@ import { Label } from '@/components/ui/label'
 import { createBrowserSupabase } from '@/lib/supabase/client'
 
 export function safeNext(next: string | null) {
-  return next && next.startsWith('/admin') && !next.startsWith('//') ? next : '/admin'
+  // Sólo rutas internas del panel (evita redirecciones abiertas).
+  return next && /^\/admin(?:[/?]|$)/.test(next) ? next : '/admin'
 }
 
 export function LoginForm() {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ADMIN_EMAIL, login } from './helpers'
+import { ADMIN_EMAIL, ADMIN_PASSWORD, login } from './helpers'
 
 test('las rutas del panel exigen sesión', async ({ page }) => {
   for (const path of ['/admin', '/admin/agenda', '/admin/alumnos', '/admin/cobros', '/admin/ajustes']) {
@@ -30,7 +30,19 @@ test('credenciales incorrectas muestran un error claro', async ({ page }) => {
   await expect(page).toHaveURL(/\/admin\/login/)
 })
 
-test('inicio de sesión y vuelta a la página pedida', async ({ page }) => {
-  await login(page, '/admin/alumnos')
-  await expect(page.getByRole('heading', { name: 'Alumnos' })).toBeVisible()
+test('un enlace a un panel sobrevive al inicio de sesión', async ({ page }) => {
+  await page.goto('/admin?panel=alumnos')
+  await expect(page).toHaveURL(/\/admin\/login\?next=/)
+  await page.getByLabel('Email').fill(ADMIN_EMAIL)
+  await page.getByLabel('Contraseña').fill(ADMIN_PASSWORD)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await expect(page).toHaveURL(/\/admin\?panel=alumnos$/, { timeout: 30_000 })
+  await expect(page.getByRole('dialog', { name: 'Alumnos' })).toBeVisible()
+})
+
+test('las rutas antiguas abren su panel sobre el calendario', async ({ page }) => {
+  await login(page)
+  await page.goto('/admin/cobros')
+  await expect(page).toHaveURL(/\/admin\?panel=cobros$/)
+  await expect(page.getByRole('dialog', { name: 'Cobros' })).toBeVisible()
 })
