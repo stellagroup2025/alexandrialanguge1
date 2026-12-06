@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
+import { useI18n } from './i18n'
 
 type Result = { ok: boolean; error?: string; code?: string }
 
@@ -12,6 +13,7 @@ type Result = { ok: boolean; error?: string; code?: string }
  */
 export function useServerAction() {
   const router = useRouter()
+  const { t } = useI18n()
   const [pending, setPending] = useState(false)
 
   const run = useCallback(
@@ -20,7 +22,7 @@ export function useServerAction() {
       opts: { success?: string | ((r: R) => string | null); refresh?: boolean; silentError?: boolean } = {},
     ): Promise<R | null> => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        toast.error('Sin conexión. No se ha guardado nada.')
+        toast.error(t('Sin conexión. No se ha guardado nada.'))
         return null
       }
       setPending(true)
@@ -28,20 +30,20 @@ export function useServerAction() {
         const r = await action()
         if (r.ok) {
           const msg = typeof opts.success === 'function' ? opts.success(r) : opts.success
-          if (msg) toast.success(msg)
+          if (msg) toast.success(t(msg))
           if (opts.refresh !== false) router.refresh()
         } else if (!opts.silentError) {
-          toast.error(r.error ?? 'No se ha podido guardar.')
+          toast.error(t(r.error ?? 'No se ha podido guardar.'))
         }
         return r
       } catch {
-        toast.error('No se ha podido confirmar con el servidor. Revisa los datos y vuelve a intentarlo.')
+        toast.error(t('No se ha podido confirmar con el servidor. Revisa los datos y vuelve a intentarlo.'))
         return null
       } finally {
         setPending(false)
       }
     },
-    [router],
+    [router, t],
   )
 
   return { run, pending }

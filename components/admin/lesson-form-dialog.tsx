@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { saveGroupLessonAction, saveLessonAction } from '@/app/admin/actions/lessons'
-import { WEEKDAYS, addDays, formatDateTime, isoWeekday, todayIso, zonedParts } from '@/lib/admin/dates'
+import { addDays, formatDateTime, isoWeekday, todayIso, weekdays as weekdaysFor, zonedParts } from '@/lib/admin/dates'
 import { formatCents } from '@/lib/admin/money'
+import { useI18n } from './i18n'
 import { Field, MoneyInput, NativeSelect, Notice, Sheet } from './ui'
 import { useServerAction } from './use-server-action'
 
@@ -37,9 +38,10 @@ export type LessonFormInitial = {
 type Freq = 'none' | 'weekly' | 'biweekly' | 'custom'
 
 export function WeekdayPicker({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
+  const { t, lang } = useI18n()
   return (
-    <div className='flex gap-1.5' role='group' aria-label='Días de la semana'>
-      {WEEKDAYS.map((d) => {
+    <div className='flex gap-1.5' role='group' aria-label={t('Días de la semana')}>
+      {weekdaysFor(lang).map((d) => {
         const on = value.includes(d.value)
         return (
           <button
@@ -85,6 +87,7 @@ export function LessonFormDialog({
   /** Si se indica, el selector ofrece "Nuevo alumno…" (alta sin salir del calendario). */
   onNewStudent?: (date: string, time: string) => void
 }) {
+  const { t, lang } = useI18n()
   const { run, pending } = useServerAction()
   const [studentId, setStudentId] = useState('')
   const [date, setDate] = useState('')
@@ -145,10 +148,10 @@ export function LessonFormDialog({
     setGroup(on)
     setOverlap(null)
     if (on) {
-      setLessonType((t) => (t === 'Individual' ? 'Grupo' : t))
+      setLessonType((lt) => (lt === 'Individual' ? 'Grupo' : lt))
       setGroupIds(studentId ? [studentId] : [])
     } else {
-      setLessonType((t) => (t === 'Grupo' ? 'Individual' : t))
+      setLessonType((lt) => (lt === 'Grupo' ? 'Individual' : lt))
     }
   }
 
@@ -193,25 +196,26 @@ export function LessonFormDialog({
         silentError: true,
         success: (res) => {
           if (!res.ok) return null
-          if (group) return `Clase en grupo creada: ${groupIds.length} alumnos${res.created && res.created > groupIds.length ? ` · ${res.created} clases` : ''}.`
+          if (group)
+            return `${t('Clase en grupo creada: {n} alumnos', { n: groupIds.length })}${res.created && res.created > groupIds.length ? ` · ${t('{n} clases', { n: res.created })}` : ''}.`
           if (res.created && res.created > 1) {
-            const o = res.overlaps?.length ? ` Atención: ${res.overlaps.length} se solapan con otras clases.` : ''
-            return `${res.created} clases creadas.${o}`
+            const o = res.overlaps?.length ? ` ${t('Atención: {n} se solapan con otras clases.', { n: res.overlaps.length })}` : ''
+            return `${t('{n} clases creadas.', { n: res.created })}${o}`
           }
-          return mode === 'edit' ? 'Clase actualizada.' : 'Clase creada.'
+          return mode === 'edit' ? t('Clase actualizada.') : t('Clase creada.')
         },
       },
     )
     if (!r) return
     if (r.ok) onOpenChange(false)
-    else if (r.code === 'overlap') setOverlap(r.error ?? 'Se solapa con otra clase.')
+    else if (r.code === 'overlap') setOverlap(t(r.error ?? 'Se solapa con otra clase.'))
     else {
       setOverlap(null)
-      toast.error(r.error ?? 'No se ha podido guardar.')
+      toast.error(t(r.error ?? 'No se ha podido guardar.'))
     }
   }
 
-  const title = mode === 'edit' ? 'Editar / reprogramar' : mode === 'duplicate' ? 'Duplicar clase' : 'Nueva clase'
+  const title = mode === 'edit' ? t('Editar / reprogramar') : mode === 'duplicate' ? t('Duplicar clase') : t('Nueva clase')
   const isSeries = mode === 'edit' && !!initial?.seriesId
 
   return (
@@ -219,11 +223,13 @@ export function LessonFormDialog({
       open={open}
       onOpenChange={(o) => !pending && onOpenChange(o)}
       title={title}
-      description={mode === 'edit' && initial?.startsAt ? `Ahora: ${formatDateTime(initial.startsAt, timezone)}` : undefined}
+      description={
+        mode === 'edit' && initial?.startsAt ? t('Ahora: {when}', { when: formatDateTime(initial.startsAt, timezone, lang) }) : undefined
+      }
     >
       <div className='space-y-4'>
         {mode === 'create' && (
-          <div role='radiogroup' aria-label='Tipo de clase' className='grid grid-cols-2 gap-1 rounded-full border bg-muted p-1'>
+          <div role='radiogroup' aria-label={t('Tipo de clase')} className='grid grid-cols-2 gap-1 rounded-full border bg-muted p-1'>
             {(
               [
                 [false, 'Un alumno', User],
@@ -241,7 +247,7 @@ export function LessonFormDialog({
                   group === on ? 'bg-white shadow-sm' : 'text-muted-foreground',
                 )}
               >
-                <Icon className='h-4 w-4' aria-hidden /> {label}
+                <Icon className='h-4 w-4' aria-hidden /> {t(label)}
               </button>
             ))}
           </div>
@@ -250,9 +256,10 @@ export function LessonFormDialog({
         {group ? (
           <fieldset className='space-y-2'>
             <legend className='mb-1 flex w-full items-center justify-between text-sm font-medium'>
-              Alumnos del grupo
+              {t('Alumnos del grupo')}
               <span className={cn('text-xs font-normal', groupIds.length >= 2 ? 'text-emerald-700' : 'text-muted-foreground')}>
-                {groupIds.length} elegidos{groupIds.length < 2 && ' · mínimo 2'}
+                {t('{n} elegidos', { n: groupIds.length })}
+                {groupIds.length < 2 && ` · ${t('mínimo 2')}`}
               </span>
             </legend>
             {groupIds.length > 0 && (
@@ -265,9 +272,9 @@ export function LessonFormDialog({
                       type='button'
                       onClick={() => setGroupIds(groupIds.filter((x) => x !== id))}
                       className='inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/5 px-2.5 py-1 text-sm'
-                      aria-label={`Quitar a ${st?.first_name ?? 'alumno'} del grupo`}
+                      aria-label={t('Quitar a {name} del grupo', { name: st?.first_name ?? t('alumno') })}
                     >
-                      {st ? `${st.first_name} ${st.last_name}` : 'Alumno'} <span aria-hidden>×</span>
+                      {st ? `${st.first_name} ${st.last_name}` : t('Alumno')} <span aria-hidden>×</span>
                     </button>
                   )
                 })}
@@ -279,12 +286,12 @@ export function LessonFormDialog({
                 type='search'
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder='Buscar alumno'
-                aria-label='Buscar alumno para el grupo'
+                placeholder={t('Buscar alumno')}
+                aria-label={t('Buscar alumno para el grupo')}
                 className='h-10 w-full rounded-md border border-input bg-white pl-8 pr-2 text-sm'
               />
             </div>
-            <ul className='max-h-48 overflow-y-auto rounded-xl border bg-white' aria-label='Elegir alumnos'>
+            <ul className='max-h-48 overflow-y-auto rounded-xl border bg-white' aria-label={t('Elegir alumnos')}>
               {students
                 .filter((x) => `${x.first_name} ${x.last_name}`.toLowerCase().includes(query.trim().toLowerCase()))
                 .map((x) => (
@@ -305,8 +312,8 @@ export function LessonFormDialog({
         ) : (
           <Field label='Alumno' htmlFor='lf-student'>
             <NativeSelect id='lf-student' value={studentId} onChange={(e) => pickStudent(e.target.value)}>
-              <option value=''>Elige alumno…</option>
-              {onNewStudent && <option value='__new'>+ Nuevo alumno…</option>}
+              <option value=''>{t('Elige alumno…')}</option>
+              {onNewStudent && <option value='__new'>{t('+ Nuevo alumno…')}</option>}
               {students.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.first_name} {s.last_name}
@@ -336,7 +343,7 @@ export function LessonFormDialog({
               className='h-11 tabular'
             />
           </Field>
-          <Field label={group ? 'Precio por alumno' : 'Precio'} htmlFor='lf-price'>
+          <Field label={group ? t('Precio por alumno') : t('Precio')} htmlFor='lf-price'>
             <MoneyInput id='lf-price' valueCents={price} onChange={setPrice} />
           </Field>
         </div>
@@ -359,12 +366,12 @@ export function LessonFormDialog({
 
         {mode === 'create' && (
           <fieldset className='space-y-3 rounded-xl border p-3'>
-            <legend className='px-1 text-sm font-medium'>Repetir</legend>
-            <NativeSelect aria-label='Frecuencia' value={freq} onChange={(e) => setFreq(e.target.value as Freq)}>
-              <option value='none'>No se repite</option>
-              <option value='weekly'>Cada semana</option>
-              <option value='biweekly'>Cada dos semanas</option>
-              <option value='custom'>Cada N semanas…</option>
+            <legend className='px-1 text-sm font-medium'>{t('Repetir')}</legend>
+            <NativeSelect aria-label={t('Frecuencia')} value={freq} onChange={(e) => setFreq(e.target.value as Freq)}>
+              <option value='none'>{t('No se repite')}</option>
+              <option value='weekly'>{t('Cada semana')}</option>
+              <option value='biweekly'>{t('Cada dos semanas')}</option>
+              <option value='custom'>{t('Cada N semanas…')}</option>
             </NativeSelect>
             {freq !== 'none' && (
               <>
@@ -384,7 +391,7 @@ export function LessonFormDialog({
 
         {isSeries && (
           <fieldset className='space-y-2'>
-            <legend className='text-sm font-medium mb-1'>Aplicar a</legend>
+            <legend className='text-sm font-medium mb-1'>{t('Aplicar a')}</legend>
             {(
               [
                 ['single', 'Sólo esta clase'],
@@ -393,19 +400,21 @@ export function LessonFormDialog({
             ).map(([v, label]) => (
               <label key={v} className='flex items-center gap-2 text-sm min-h-[40px]'>
                 <input type='radio' name='lf-scope' checked={scope === v} onChange={() => setScope(v)} />
-                {label}
+                {t(label)}
               </label>
             ))}
             {scope === 'future' && (
-              <p className='text-xs text-muted-foreground'>Las clases ya realizadas no se modifican.</p>
+              <p className='text-xs text-muted-foreground'>{t('Las clases ya realizadas no se modifican.')}</p>
             )}
           </fieldset>
         )}
 
         {group && groupIds.length >= 2 && price !== null && (
           <p className='text-sm text-muted-foreground'>
-            Se crea una clase para cada alumno a la misma hora ({groupIds.length} × {formatCents(price)} = {formatCents(price * groupIds.length)}). Cada
-            uno se cobra y se finaliza por separado; en el calendario salen juntas.
+            {t(
+              'Se crea una clase para cada alumno a la misma hora ({n} × {price} = {total}). Cada uno se cobra y se finaliza por separado; en el calendario salen juntas.',
+              { n: groupIds.length, price: formatCents(price), total: formatCents(price * groupIds.length) },
+            )}
           </p>
         )}
 
@@ -414,7 +423,7 @@ export function LessonFormDialog({
             {overlap}
             <div className='mt-2'>
               <Button size='sm' variant='outline' onClick={() => submit(true)} disabled={pending}>
-                Guardar igualmente
+                {t('Guardar igualmente')}
               </Button>
             </div>
           </Notice>
@@ -422,7 +431,7 @@ export function LessonFormDialog({
 
         <div className='flex flex-col-reverse sm:flex-row gap-2'>
           <Button variant='outline' className='h-11 rounded-full sm:flex-1' onClick={() => onOpenChange(false)} disabled={pending}>
-            Cancelar
+            {t('Cancelar')}
           </Button>
           <Button
             className='h-12 rounded-full sm:flex-1 text-base'
@@ -430,7 +439,7 @@ export function LessonFormDialog({
             disabled={pending || (group ? groupIds.length < 2 : !studentId) || !date || !time || price === null || (freq !== 'none' && weekdays.length === 0)}
           >
             {pending && <Loader2 className='animate-spin' aria-hidden />}
-            Guardar
+            {t('Guardar')}
           </Button>
         </div>
       </div>

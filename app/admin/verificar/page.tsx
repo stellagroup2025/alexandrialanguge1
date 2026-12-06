@@ -4,8 +4,12 @@ import { AuthCard } from '@/components/admin/auth-card'
 import { loadMfaRequired } from '@/lib/admin/mfa'
 import { createClient } from '@/lib/supabase/server'
 import { MfaForm } from './mfa-form'
+import { getI18n } from '@/lib/i18n/server'
 
-export const metadata: Metadata = { title: 'Verificación' }
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n()
+  return { title: t('Verificación') }
+}
 // Depende de la sesión: nunca se genera estática.
 export const dynamic = 'force-dynamic'
 

@@ -7,6 +7,7 @@ import { todayIso } from '@/lib/admin/dates'
 import { dbErrorMessage } from '@/lib/admin/errors'
 import { createStudentRoom, integrationErrorMessage } from '@/lib/integrations/service'
 import { PROVIDER_LABEL } from '@/lib/integrations/config'
+import { getI18n } from '@/lib/i18n/server'
 import { cents, duration, fail, hhmm, isoDate, optionalText, optionalUrl, runAction, uuid } from './shared'
 
 const phone = z
@@ -105,7 +106,10 @@ export async function saveStudentAction(input: z.input<typeof studentSchema>): P
         .eq('phone', phoneE164)
         .neq('status', 'archived')
         .maybeSingle()
-      if (dup) return { ok: false, error: `Ya existe un alumno con ese teléfono: ${dup.first_name} ${dup.last_name}.` }
+      if (dup) {
+        const { t } = await getI18n()
+        return { ok: false, error: t('Ya existe un alumno con ese teléfono: {name}.', { name: `${dup.first_name} ${dup.last_name}` }) }
+      }
     }
 
     const { data: created, error } = await ctx.supabase
@@ -120,11 +124,15 @@ export async function saveStudentAction(input: z.input<typeof studentSchema>): P
     let room: string | undefined
     const auto = ctx.settings.auto_meeting_provider
     if (auto && !d.meetingUrl) {
+      const { t } = await getI18n()
       try {
         await createStudentRoom(ctx, created.id, auto)
-        room = `Sala de ${PROVIDER_LABEL[auto]} creada.`
+        room = t('Sala de {provider} creada.', { provider: PROVIDER_LABEL[auto] })
       } catch (e) {
-        room = `Atención: no se pudo crear la sala de ${PROVIDER_LABEL[auto]} (${integrationErrorMessage(e)})`
+        room = t('Atención: no se pudo crear la sala de {provider} ({error})', {
+          provider: PROVIDER_LABEL[auto],
+          error: integrationErrorMessage(e, t),
+        })
       }
     }
 
@@ -141,7 +149,10 @@ export async function saveStudentAction(input: z.input<typeof studentSchema>): P
         priceCents: d.billingMode === 'per_lesson' || d.billingMode === 'monthly_settlement' ? d.defaultPriceCents : 0,
         lessonType: d.schedule.lessonType,
       })
-      if (!r.ok) return { ok: false, error: `Alumno creado, pero no se pudo crear el horario: ${r.error}` }
+      if (!r.ok) {
+        const { t } = await getI18n()
+        return { ok: false, error: t('Alumno creado, pero no se pudo crear el horario: {error}', { error: t(r.error) }) }
+      }
       return { ok: true, id: created.id, created: r.created, overlaps: r.overlaps, room }
     }
     return { ok: true, id: created.id, room }
@@ -165,10 +176,22 @@ export async function setStudentStatusAction(input: { id: string; status: 'activ
         .select('id')
         .eq('student_id', d.id)
         .eq('active', true)
-      if (e2) return { ok: false, error: `El alumno se ha archivado, pero no se pudieron revisar sus horarios fijos: ${dbErrorMessage(e2)}` }
+      if (e2) {
+        const { t } = await getI18n()
+        return {
+          ok: false,
+          error: t('El alumno se ha archivado, pero no se pudieron revisar sus horarios fijos: {error}', { error: t(dbErrorMessage(e2)) }),
+        }
+      }
       for (const r of rules ?? []) {
         const { error: e3 } = await ctx.supabase.rpc('end_series', { p_rule_id: r.id, p_from: todayIso(ctx.timezone) })
-        if (e3) return { ok: false, error: `El alumno se ha archivado, pero no se pudo terminar un horario fijo: ${dbErrorMessage(e3)}` }
+        if (e3) {
+          const { t } = await getI18n()
+          return {
+            ok: false,
+            error: t('El alumno se ha archivado, pero no se pudo terminar un horario fijo: {error}', { error: t(dbErrorMessage(e3)) }),
+          }
+        }
       }
     }
     return { ok: true }

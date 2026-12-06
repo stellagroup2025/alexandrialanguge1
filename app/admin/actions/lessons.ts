@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { addDays, formatTime, isoWeekday, zonedParts, zonedToUtc } from '@/lib/admin/dates'
 import { FINISH_OPTIONS } from '@/lib/admin/labels'
+import { getI18n } from '@/lib/i18n/server'
 import {
   cents,
   duration,
@@ -174,12 +175,15 @@ export async function saveLessonAction(input: z.input<typeof saveSchema>): Promi
       if (d.id) q = q.neq('id', d.id)
       const { data: overlaps } = await q
       if (overlaps && overlaps.length > 0) {
+        const { t } = await getI18n()
         return {
           ok: false,
           code: 'overlap',
-          error: `Se solapa con ${overlaps
-            .map((o) => `${o.students?.first_name ?? 'otra clase'} (${formatTime(o.starts_at, ctx.timezone)})`)
-            .join(', ')}.`,
+          error: t('Se solapa con {list}.', {
+            list: overlaps
+              .map((o) => `${o.students?.first_name ?? t('otra clase')} (${formatTime(o.starts_at, ctx.timezone)})`)
+              .join(', '),
+          }),
         }
       }
     }
@@ -305,12 +309,15 @@ export async function saveGroupLessonAction(input: z.input<typeof groupSchema>):
         .lt('starts_at', endsAt.toISOString())
         .gt('ends_at', startsAt.toISOString())
       if (overlaps && overlaps.length > 0) {
+        const { t } = await getI18n()
         return {
           ok: false,
           code: 'overlap',
-          error: `Se solapa con ${overlaps
-            .map((o) => `${o.students?.first_name ?? 'otra clase'} (${formatTime(o.starts_at, ctx.timezone)})`)
-            .join(', ')}.`,
+          error: t('Se solapa con {list}.', {
+            list: overlaps
+              .map((o) => `${o.students?.first_name ?? t('otra clase')} (${formatTime(o.starts_at, ctx.timezone)})`)
+              .join(', '),
+          }),
         }
       }
     }
@@ -354,7 +361,11 @@ export async function saveGroupLessonAction(input: z.input<typeof groupSchema>):
         },
         { checkOverlaps: false },
       )
-      if (!r.ok) return created ? { ok: false, error: `Se crearon ${created} clases, pero falló una serie: ${r.error}` } : r
+      if (!r.ok) {
+        if (!created) return r
+        const { t } = await getI18n()
+        return { ok: false, error: t('Se crearon {created} clases, pero falló una serie: {error}', { created, error: t(r.error) }) }
+      }
       created += r.created ?? 0
     }
     return { ok: true, created }

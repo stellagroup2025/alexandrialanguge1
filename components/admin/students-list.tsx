@@ -10,6 +10,7 @@ import { formatDateTime } from '@/lib/admin/dates'
 import { NewStudentButton } from './new-student-button'
 import { usePanelLinks } from './panel-sheet'
 import { EmptyState, StatusPill } from './ui'
+import { useI18n } from './i18n'
 
 type Row = {
   id: string
@@ -42,6 +43,7 @@ export function StudentsList({
   timezone: string
   defaults: { priceCents: number; durationMin: number }
 }) {
+  const { t, lang } = useI18n()
   const links = usePanelLinks()
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('activos')
@@ -68,8 +70,8 @@ export function StudentsList({
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder='Buscar por nombre o teléfono'
-            aria-label='Buscar alumnos'
+            placeholder={t('Buscar por nombre o teléfono')}
+            aria-label={t('Buscar alumnos')}
             className='h-11 w-full rounded-full border border-input bg-white pl-9 pr-4 text-sm'
           />
         </div>
@@ -77,7 +79,7 @@ export function StudentsList({
       </div>
 
       {!q && (
-        <div role='group' aria-label='Filtro' className='flex gap-1 overflow-x-auto'>
+        <div role='group' aria-label={t('Filtro')} className='flex gap-1 overflow-x-auto'>
           {FILTERS.map((f) => {
             const n = rows.filter(f.test).length
             return (
@@ -91,7 +93,7 @@ export function StudentsList({
                   filter === f.key ? 'bg-primary text-primary-foreground border-primary' : 'bg-white hover:bg-accent',
                 )}
               >
-                {f.label} <span className='tabular opacity-80'>{n}</span>
+                {t(f.label)} <span className='tabular opacity-80'>{n}</span>
               </button>
             )
           })}
@@ -99,7 +101,7 @@ export function StudentsList({
       )}
 
       {list.length === 0 ? (
-        <EmptyState>{q ? 'Ningún alumno coincide con la búsqueda.' : 'No hay alumnos en esta lista.'}</EmptyState>
+        <EmptyState>{q ? t('Ningún alumno coincide con la búsqueda.') : t('No hay alumnos en esta lista.')}</EmptyState>
       ) : (
         <ul className='divide-y rounded-xl border bg-white'>
           {list.map((s) => (
@@ -114,14 +116,14 @@ export function StudentsList({
                     {studentName(s)} {s.level && <span className='text-xs text-muted-foreground'>· {s.level}</span>}
                   </p>
                   <p className='text-xs text-muted-foreground truncate'>
-                    {BILLING_MODE_LABEL[s.billing_mode]}
-                    {s.next_at ? ` · Próxima: ${formatDateTime(s.next_at, timezone)}` : ''}
+                    {t(BILLING_MODE_LABEL[s.billing_mode])}
+                    {s.next_at ? ` · ${t('Próxima: {date}', { date: formatDateTime(s.next_at, timezone, lang) })}` : ''}
                   </p>
                 </div>
                 <div className='flex flex-col items-end gap-1'>
-                  {s.status !== 'active' && <StatusPill tone='neutral'>{STUDENT_STATUS_LABEL[s.status]}</StatusPill>}
-                  {s.balance_cents > 0 && <StatusPill tone={s.overdue_cents > 0 ? 'danger' : 'warning'}>Debe {formatCents(s.balance_cents)}</StatusPill>}
-                  {s.balance_cents < 0 && <StatusPill tone='success'>A favor {formatCents(-s.balance_cents)}</StatusPill>}
+                  {s.status !== 'active' && <StatusPill tone='neutral'>{t(STUDENT_STATUS_LABEL[s.status])}</StatusPill>}
+                  {s.balance_cents > 0 && <StatusPill tone={s.overdue_cents > 0 ? 'danger' : 'warning'}>{t('Debe {amount}', { amount: formatCents(s.balance_cents) })}</StatusPill>}
+                  {s.balance_cents < 0 && <StatusPill tone='success'>{t('A favor {amount}', { amount: formatCents(-s.balance_cents) })}</StatusPill>}
                 </div>
                 <ChevronRight className='h-4 w-4 text-muted-foreground' aria-hidden />
               </Link>

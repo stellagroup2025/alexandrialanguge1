@@ -12,6 +12,7 @@ import { whatsappDesktopLink, whatsappLink, whatsappWebLink } from '@/lib/admin/
 import { Field, Notice, Sheet } from './ui'
 import { usePanelLinks } from './panel-sheet'
 import { useServerAction } from './use-server-action'
+import { useI18n } from './i18n'
 
 /** «+34628994282» → «+34 628 99 42 82» (sólo para mostrarlo). */
 function formatPhone(e164: string) {
@@ -21,6 +22,7 @@ function formatPhone(e164: string) {
 
 /** Ajustes → quién recoge el efectivo: se ve lo guardado y se edita aparte. */
 export function CashCollectorForm({ name, phone }: { name: string | null; phone: string | null }) {
+  const { t } = useI18n()
   const { run, pending } = useServerAction()
   const links = usePanelLinks()
   const saved = name && phone ? { name, phone } : null
@@ -31,7 +33,7 @@ export function CashCollectorForm({ name, phone }: { name: string | null; phone:
 
   if (saved && !editing) {
     return (
-      <div className='rounded-xl border bg-white p-4 space-y-3' aria-label='Quién recoge el efectivo' role='group'>
+      <div className='rounded-xl border bg-white p-4 space-y-3' aria-label={t('Quién recoge el efectivo')} role='group'>
         <div className='flex flex-wrap items-start justify-between gap-3'>
           <div className='flex min-w-0 items-center gap-3'>
             <span className='flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700'>
@@ -39,17 +41,17 @@ export function CashCollectorForm({ name, phone }: { name: string | null; phone:
             </span>
             <div className='min-w-0'>
               <p className='font-semibold truncate'>{saved.name}</p>
-              <p className='text-sm text-muted-foreground tabular'>WhatsApp {formatPhone(saved.phone)}</p>
+              <p className='text-sm text-muted-foreground tabular'>{t('WhatsApp {phone}', { phone: formatPhone(saved.phone) })}</p>
             </div>
           </div>
           <span role='status' className='inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700'>
-            <Check className='h-3.5 w-3.5' aria-hidden /> {justSaved ? 'Guardado' : 'Activo'}
+            <Check className='h-3.5 w-3.5' aria-hidden /> {justSaved ? t('Guardado') : t('Activo')}
           </span>
         </div>
         <p className='text-sm text-muted-foreground'>
-          Cada fin de mes te avisaremos en el calendario para mandarle el resumen del efectivo. También puedes enviarlo ya desde{' '}
+          {t('Cada fin de mes te avisaremos en el calendario para mandarle el resumen del efectivo. También puedes enviarlo ya desde')}{' '}
           <Link href={links.panel('cobros', { efectivo: '1' })} scroll={false} className='font-medium text-primary underline'>
-            Cobros
+            {t('Cobros')}
           </Link>
           .
         </p>
@@ -63,14 +65,14 @@ export function CashCollectorForm({ name, phone }: { name: string | null; phone:
               setEditing(true)
             }}
           >
-            <Pencil aria-hidden /> Editar
+            <Pencil aria-hidden /> {t('Editar')}
           </Button>
           <Button
             variant='ghost'
             className='h-10 rounded-full text-red-700 hover:text-red-800'
             disabled={pending}
             onClick={async () => {
-              if (!window.confirm(`¿Quitar a ${saved.name}? Dejarás de recibir el aviso de fin de mes.`)) return
+              if (!window.confirm(t('¿Quitar a {name}? Dejarás de recibir el aviso de fin de mes.', { name: saved.name }))) return
               const r = await run(() => saveCashCollectorAction({ name: '', phone: '' }), { success: 'Quitado.' })
               if (r?.ok) {
                 setN('')
@@ -79,7 +81,7 @@ export function CashCollectorForm({ name, phone }: { name: string | null; phone:
               }
             }}
           >
-            <Trash2 aria-hidden /> Quitar
+            <Trash2 aria-hidden /> {t('Quitar')}
           </Button>
         </div>
       </div>
@@ -88,7 +90,7 @@ export function CashCollectorForm({ name, phone }: { name: string | null; phone:
 
   return (
     <form
-      aria-label='Quién recoge el efectivo'
+      aria-label={t('Quién recoge el efectivo')}
       className='rounded-xl border bg-white p-4 space-y-3'
       onSubmit={async (e) => {
         e.preventDefault()
@@ -100,8 +102,7 @@ export function CashCollectorForm({ name, phone }: { name: string | null; phone:
       }}
     >
       <p className='text-sm text-muted-foreground'>
-        Si los pagos en efectivo los recoge otra persona, cada fin de mes el panel te avisa para mandarle por WhatsApp lo que tiene que
-        recibir de cada alumno.
+        {t('Si los pagos en efectivo los recoge otra persona, cada fin de mes el panel te avisa para mandarle por WhatsApp lo que tiene que recibir de cada alumno.')}
       </p>
       <div className='grid gap-3 sm:grid-cols-2'>
         <Field label='Quién lo recoge' htmlFor='cash-name'>
@@ -113,11 +114,11 @@ export function CashCollectorForm({ name, phone }: { name: string | null; phone:
       </div>
       <div className='flex flex-wrap gap-2'>
         <Button type='submit' className='h-11 rounded-full' disabled={pending}>
-          {pending ? <Loader2 className='animate-spin' aria-hidden /> : <Check aria-hidden />} {saved ? 'Guardar cambios' : 'Guardar'}
+          {pending ? <Loader2 className='animate-spin' aria-hidden /> : <Check aria-hidden />} {saved ? t('Guardar cambios') : t('Guardar')}
         </Button>
         {saved && (
           <Button type='button' variant='outline' className='h-11 rounded-full' disabled={pending} onClick={() => setEditing(false)}>
-            Cancelar
+            {t('Cancelar')}
           </Button>
         )}
       </div>
@@ -142,13 +143,14 @@ export function CashSummaryButton({
   unfinished: number
   defaultOpen?: boolean
 }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(!!defaultOpen)
   return (
     <>
       <Button className='h-10 rounded-full' onClick={() => setOpen(true)}>
-        <Wallet aria-hidden /> Enviar resumen a {collectorName}
+        <Wallet aria-hidden /> {t('Enviar resumen a {name}', { name: collectorName })}
       </Button>
-      <Sheet open={open} onOpenChange={setOpen} title={`Resumen de efectivo para ${collectorName}`}>
+      <Sheet open={open} onOpenChange={setOpen} title={t('Resumen de efectivo para {name}', { name: collectorName })}>
         {open && (
           <CashSummaryComposer
             collectorPhone={collectorPhone}
@@ -173,6 +175,7 @@ function CashSummaryComposer({
   totalCents: number
   unfinished: number
 }) {
+  const { t } = useI18n()
   const { run, pending } = useServerAction()
   const [text, setText] = useState(initialText)
   const [opened, setOpened] = useState(false)
@@ -186,12 +189,13 @@ function CashSummaryComposer({
     <div className='space-y-3'>
       {unfinished > 0 && (
         <Notice tone='warning'>
-          Hay {unfinished} {unfinished === 1 ? 'clase' : 'clases'} sin finalizar de alumnos que pagan en efectivo. No salen en el resumen
-          hasta que las finalices.
+          {unfinished === 1
+            ? t('Hay {n} clase sin finalizar de alumnos que pagan en efectivo. No salen en el resumen hasta que las finalices.', { n: unfinished })
+            : t('Hay {n} clases sin finalizar de alumnos que pagan en efectivo. No salen en el resumen hasta que las finalices.', { n: unfinished })}
         </Notice>
       )}
       <p className='text-sm'>
-        Total a recibir: <span className='font-semibold tabular'>{formatCents(totalCents)}</span>
+        {t('Total a recibir:')} <span className='font-semibold tabular'>{formatCents(totalCents)}</span>
       </p>
       <Field label='Mensaje (puedes editarlo)' htmlFor='cash-text'>
         <Textarea id='cash-text' value={text} onChange={(e) => setText(e.target.value)} rows={10} />
@@ -203,13 +207,13 @@ function CashSummaryComposer({
           rel='noopener noreferrer'
           onClick={() => setOpened(true)}
         >
-          <MessageCircle aria-hidden /> {mobile ? 'Abrir WhatsApp' : 'Abrir en WhatsApp Web'} <ExternalLink className='opacity-70' aria-hidden />
+          <MessageCircle aria-hidden /> {mobile ? t('Abrir WhatsApp') : t('Abrir en WhatsApp Web')} <ExternalLink className='opacity-70' aria-hidden />
         </a>
       </Button>
       {!mobile && (
         <Button asChild variant='outline' className='w-full h-11 rounded-full'>
           <a href={whatsappDesktopLink(collectorPhone, text)} onClick={() => setOpened(true)}>
-            Abrir en la app de WhatsApp del ordenador
+            {t('Abrir en la app de WhatsApp del ordenador')}
           </a>
         </Button>
       )}
@@ -223,7 +227,7 @@ function CashSummaryComposer({
             if (r?.ok) setSent(true)
           }}
         >
-          <Check aria-hidden /> {sent ? 'Enviado' : 'Ya lo he enviado'}
+          <Check aria-hidden /> {sent ? t('Enviado') : t('Ya lo he enviado')}
         </Button>
       )}
     </div>

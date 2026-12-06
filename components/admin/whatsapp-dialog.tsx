@@ -10,6 +10,7 @@ import { logMessageAction, markMessageSentAction } from '@/app/admin/actions/set
 import { gmailComposeLink, mailtoLink } from '@/lib/admin/email'
 import { renderTemplate, whatsappDesktopLink, whatsappLink, whatsappWebLink, type TemplateVars } from '@/lib/admin/whatsapp'
 import { cn } from '@/lib/utils'
+import { useI18n } from './i18n'
 import { Field, NativeSelect, Notice, Sheet } from './ui'
 
 export type Template = { key: string; name: string; body: string }
@@ -36,8 +37,9 @@ export function WhatsAppDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const { t } = useI18n()
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={`Mensaje a ${props.student.first_name}`}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={t('Mensaje a {name}', { name: props.student.first_name })}>
       {open && <MessageComposer {...props} />}
     </Sheet>
   )
@@ -49,6 +51,7 @@ export function WhatsAppDialog({
  * Para cambiar de alumno, montarlo con otra `key`.
  */
 export function MessageComposer({ student, lessonId, templates, vars, defaultTemplate, intro }: ComposerProps) {
+  const { t } = useI18n()
   const initial = templates.find((x) => x.key === (defaultTemplate ?? templates[0]?.key))
   const [key, setKey] = useState(initial?.key ?? '')
   const [text, setText] = useState(initial ? renderTemplate(initial.body, vars) : `Hola ${student.first_name}! `)
@@ -64,9 +67,9 @@ export function MessageComposer({ student, lessonId, templates, vars, defaultTem
 
   function changeTemplate(k: string) {
     setKey(k)
-    const t = templates.find((x) => x.key === k)
-    setText(t ? renderTemplate(t.body, vars) : '')
-    setSubject(t?.name ?? '')
+    const tpl = templates.find((x) => x.key === k)
+    setText(tpl ? renderTemplate(tpl.body, vars) : '')
+    setSubject(tpl?.name ?? '')
   }
 
   const href = student.phone ? (mobile ? whatsappLink(student.phone, text) : whatsappWebLink(student.phone, text)) : null
@@ -76,7 +79,7 @@ export function MessageComposer({ student, lessonId, templates, vars, defaultTem
     // Se registra como "abierto": abrir la app no garantiza que se envíe.
     logMessageAction({ studentId: student.id, lessonId: lessonId ?? null, templateKey: key || null, body: text, channel: via }).then((r) => {
       if (r.ok && 'id' in r) setLogId(r.id as string)
-      else if (!r.ok) toast.error(`No se ha podido guardar en el historial: ${r.error}`)
+      else if (!r.ok) toast.error(t('No se ha podido guardar en el historial: {error}', { error: t(r.error) }))
     })
   }
 
@@ -85,14 +88,14 @@ export function MessageComposer({ student, lessonId, templates, vars, defaultTem
     const r = await markMessageSentAction({ id: logId })
     if (r.ok) {
       setSent(true)
-      toast.success('Marcado como enviado')
-    } else toast.error(r.error)
+      toast.success(t('Marcado como enviado'))
+    } else toast.error(t(r.error))
   }
 
   return (
     <div className='space-y-3'>
       {intro && <Notice tone='success'>{intro}</Notice>}
-      <div role='tablist' aria-label='Cómo enviarlo' className='grid grid-cols-2 gap-1 rounded-full border bg-muted p-1'>
+      <div role='tablist' aria-label={t('Cómo enviarlo')} className='grid grid-cols-2 gap-1 rounded-full border bg-muted p-1'>
         {(['whatsapp', 'email'] as const).map((c) => (
           <button
             key={c}
@@ -113,9 +116,9 @@ export function MessageComposer({ student, lessonId, templates, vars, defaultTem
       {templates.length > 0 && (
         <Field label='Plantilla' htmlFor='wa-template'>
           <NativeSelect id='wa-template' value={key} onChange={(e) => changeTemplate(e.target.value)}>
-            {templates.map((t) => (
-              <option key={t.key} value={t.key}>
-                {t.name}
+            {templates.map((tpl) => (
+              <option key={tpl.key} value={tpl.key}>
+                {tpl.name}
               </option>
             ))}
           </NativeSelect>
@@ -134,44 +137,44 @@ export function MessageComposer({ student, lessonId, templates, vars, defaultTem
           <div className='space-y-2'>
             <Button asChild className='w-full h-12 rounded-full bg-[#1f8f4e] hover:bg-[#1a7a43] text-base'>
               <a href={href} target='_blank' rel='noopener noreferrer' onClick={() => logOpened('whatsapp_link')}>
-                <MessageCircle aria-hidden /> {mobile ? 'Abrir WhatsApp' : 'Abrir en WhatsApp Web'}{' '}
+                <MessageCircle aria-hidden /> {mobile ? t('Abrir WhatsApp') : t('Abrir en WhatsApp Web')}{' '}
                 <ExternalLink className='opacity-70' aria-hidden />
               </a>
             </Button>
             {!mobile && (
               <Button asChild variant='outline' className='w-full h-11 rounded-full'>
                 <a href={whatsappDesktopLink(student.phone, text)} onClick={() => logOpened('whatsapp_link')}>
-                  Abrir en la app de WhatsApp del ordenador
+                  {t('Abrir en la app de WhatsApp del ordenador')}
                 </a>
               </Button>
             )}
           </div>
         ) : (
-          <Notice>{student.first_name} no tiene teléfono guardado. Añádelo en su ficha.</Notice>
+          <Notice>{t('{name} no tiene teléfono guardado. Añádelo en su ficha.', { name: student.first_name })}</Notice>
         ))}
       {channel === 'email' &&
         (draft ? (
           <div className='space-y-2'>
             <p className='text-xs text-muted-foreground'>
-              Para {draft.to}. Se abre tu correo con el mensaje escrito; lo envías tú desde allí.
+              {t('Para {to}. Se abre tu correo con el mensaje escrito; lo envías tú desde allí.', { to: draft.to })}
             </p>
             <Button asChild className='w-full h-12 rounded-full text-base'>
               <a href={gmailComposeLink(draft)} target='_blank' rel='noopener noreferrer' onClick={() => logOpened('email_link')}>
-                <Mail aria-hidden /> Abrir en Gmail <ExternalLink className='opacity-70' aria-hidden />
+                <Mail aria-hidden /> {t('Abrir en Gmail')} <ExternalLink className='opacity-70' aria-hidden />
               </a>
             </Button>
             <Button asChild variant='outline' className='w-full h-11 rounded-full'>
               <a href={mailtoLink(draft)} onClick={() => logOpened('email_link')}>
-                Abrir en otra app de correo
+                {t('Abrir en otra app de correo')}
               </a>
             </Button>
           </div>
         ) : (
-          <Notice>{student.first_name} no tiene email guardado. Añádelo en su ficha.</Notice>
+          <Notice>{t('{name} no tiene email guardado. Añádelo en su ficha.', { name: student.first_name })}</Notice>
         ))}
       {logId && (
         <Button variant='outline' className='w-full h-11 rounded-full' onClick={markSent} disabled={sent}>
-          <Check aria-hidden /> {sent ? 'Enviado' : 'Ya lo he enviado'}
+          <Check aria-hidden /> {sent ? t('Enviado') : t('Ya lo he enviado')}
         </Button>
       )}
     </div>

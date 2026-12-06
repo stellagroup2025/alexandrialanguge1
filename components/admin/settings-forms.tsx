@@ -17,6 +17,7 @@ import { formatDateNumeric } from '@/lib/admin/dates'
 import { TEMPLATE_VARIABLES } from '@/lib/admin/whatsapp'
 import { Field, MoneyInput } from './ui'
 import { useServerAction } from './use-server-action'
+import { useI18n } from './i18n'
 
 export function GeneralSettingsForm({
   initial,
@@ -32,6 +33,7 @@ export function GeneralSettingsForm({
   }
 }) {
   const { run, pending } = useServerAction()
+  const { t } = useI18n()
   const [v, setV] = useState(initial)
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((p) => ({ ...p, [k]: val }))
 
@@ -79,7 +81,7 @@ export function GeneralSettingsForm({
         <Input id='set-url' type='url' placeholder='https://' value={v.default_meeting_url ?? ''} onChange={(e) => set('default_meeting_url', e.target.value || null)} className='h-11' />
       </Field>
       <Button type='submit' className='h-11 rounded-full' disabled={pending}>
-        {pending && <Loader2 className='animate-spin' />} Guardar
+        {pending && <Loader2 className='animate-spin' />} {t('Guardar')}
       </Button>
     </form>
   )
@@ -87,6 +89,7 @@ export function GeneralSettingsForm({
 
 export function TemplateEditor({ template }: { template: { key: string; name: string; body: string } }) {
   const { run, pending } = useServerAction()
+  const { t } = useI18n()
   const [body, setBody] = useState(template.body)
   const dirty = body !== template.body
   return (
@@ -102,7 +105,7 @@ export function TemplateEditor({ template }: { template: { key: string; name: st
           disabled={pending}
           onClick={() => run(() => saveTemplateAction({ key: template.key, name: template.name, body }), { success: 'Plantilla guardada.' })}
         >
-          {pending && <Loader2 className='animate-spin' />} Guardar
+          {pending && <Loader2 className='animate-spin' />} {t('Guardar')}
         </Button>
       )}
     </div>
@@ -110,9 +113,10 @@ export function TemplateEditor({ template }: { template: { key: string; name: st
 }
 
 export function TemplateVariablesHelp() {
+  const { t } = useI18n()
   return (
     <p className='text-xs text-muted-foreground'>
-      Variables disponibles:{' '}
+      {t('Variables disponibles:')}{' '}
       {TEMPLATE_VARIABLES.map((v) => (
         <code key={v.key} className='mr-1 rounded bg-muted px-1'>
           {`{${v.key}}`}
@@ -128,6 +132,7 @@ export function PackagesEditor({
   packages: { id: string; name: string; sessions: number; price_cents: number; valid_days: number | null; active: boolean }[]
 }) {
   const { run, pending } = useServerAction()
+  const { t } = useI18n()
   const [name, setName] = useState('')
   const [sessions, setSessions] = useState(10)
   const [price, setPrice] = useState<number | null>(null)
@@ -140,8 +145,8 @@ export function PackagesEditor({
           {packages.map((p) => (
             <li key={p.id} className='flex items-center justify-between gap-2 px-4 py-2.5'>
               <span className={p.active ? '' : 'opacity-50'}>
-                {p.name} · {p.sessions} clases · {formatCents(p.price_cents)}
-                {p.valid_days ? ` · ${p.valid_days} días` : ''}
+                {p.name} · {t('{n} clases', { n: p.sessions })} · {formatCents(p.price_cents)}
+                {p.valid_days ? ` · ${t('{n} días', { n: p.valid_days })}` : ''}
               </span>
               <Button
                 size='sm'
@@ -163,7 +168,7 @@ export function PackagesEditor({
                   )
                 }
               >
-                {p.active ? 'Desactivar' : 'Activar'}
+                {p.active ? t('Desactivar') : t('Activar')}
               </Button>
             </li>
           ))}
@@ -185,7 +190,7 @@ export function PackagesEditor({
         }}
       >
         <Field label='Nombre' htmlFor='pkg-name'>
-          <Input id='pkg-name' value={name} onChange={(e) => setName(e.target.value)} className='h-11' placeholder='Bono 10 clases' />
+          <Input id='pkg-name' value={name} onChange={(e) => setName(e.target.value)} className='h-11' placeholder={t('Bono 10 clases')} />
         </Field>
         <Field label='Clases' htmlFor='pkg-sessions'>
           <Input id='pkg-sessions' type='number' min={1} max={200} value={sessions} onChange={(e) => setSessions(Number(e.target.value))} className='h-11' />
@@ -194,10 +199,10 @@ export function PackagesEditor({
           <MoneyInput id='pkg-price' valueCents={price} onChange={setPrice} />
         </Field>
         <Field label='Validez (días)' htmlFor='pkg-valid'>
-          <Input id='pkg-valid' type='number' min={1} max={1000} value={validDays} onChange={(e) => setValidDays(e.target.value ? Number(e.target.value) : '')} className='h-11' placeholder='Sin límite' />
+          <Input id='pkg-valid' type='number' min={1} max={1000} value={validDays} onChange={(e) => setValidDays(e.target.value ? Number(e.target.value) : '')} className='h-11' placeholder={t('Sin límite')} />
         </Field>
         <Button type='submit' className='h-11 rounded-full col-span-2 sm:col-span-1' disabled={pending || !name || price === null}>
-          Añadir
+          {t('Añadir')}
         </Button>
       </form>
     </div>
@@ -206,28 +211,29 @@ export function PackagesEditor({
 
 export function TimeOffEditor({ items }: { items: { id: string; starts_on: string; ends_on: string; reason: string }[] }) {
   const { run, pending } = useServerAction()
+  const { t, lang } = useI18n()
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
-  const [reason, setReason] = useState('Vacaciones')
+  const [reason, setReason] = useState(() => t('Vacaciones'))
   const [cancel, setCancel] = useState(true)
 
   return (
     <div className='space-y-3'>
       {items.length > 0 && (
         <ul className='divide-y rounded-xl border bg-white text-sm'>
-          {items.map((t) => (
-            <li key={t.id} className='flex items-center justify-between gap-2 px-4 py-2'>
+          {items.map((item) => (
+            <li key={item.id} className='flex items-center justify-between gap-2 px-4 py-2'>
               <span>
-                {formatDateNumeric(t.starts_on)}
-                {t.ends_on !== t.starts_on && ` – ${formatDateNumeric(t.ends_on)}`} · {t.reason}
+                {formatDateNumeric(item.starts_on, lang)}
+                {item.ends_on !== item.starts_on && ` – ${formatDateNumeric(item.ends_on, lang)}`} · {item.reason}
               </span>
               <Button
                 size='icon'
                 variant='ghost'
                 className='h-8 w-8'
-                aria-label='Eliminar'
+                aria-label={t('Eliminar')}
                 disabled={pending}
-                onClick={() => run(() => deleteTimeOffAction({ id: t.id }), { success: 'Eliminado. Las clases canceladas no se restauran solas.' })}
+                onClick={() => run(() => deleteTimeOffAction({ id: item.id }), { success: 'Eliminado. Las clases canceladas no se restauran solas.' })}
               >
                 <Trash2 />
               </Button>
@@ -240,7 +246,12 @@ export function TimeOffEditor({ items }: { items: { id: string; starts_on: strin
         onSubmit={async (e) => {
           e.preventDefault()
           const r = await run(() => addTimeOffAction({ startsOn: from, endsOn: to || from, reason, cancelLessons: cancel }), {
-            success: (res) => (res.ok ? `Guardado.${'cancelled' in res && res.cancelled ? ` ${res.cancelled} clase(s) canceladas.` : ''}` : null),
+            success: (res) =>
+              res.ok
+                ? 'cancelled' in res && res.cancelled
+                  ? `${t('Guardado.')} ${t('{n} clase(s) canceladas.', { n: res.cancelled })}`
+                  : 'Guardado.'
+                : null,
           })
           if (r?.ok) {
             setFrom('')
@@ -260,10 +271,10 @@ export function TimeOffEditor({ items }: { items: { id: string; starts_on: strin
           </Field>
         </div>
         <label className='flex items-center gap-2 text-sm'>
-          <input type='checkbox' checked={cancel} onChange={(e) => setCancel(e.target.checked)} /> Cancelar las clases programadas en esas fechas
+          <input type='checkbox' checked={cancel} onChange={(e) => setCancel(e.target.checked)} /> {t('Cancelar las clases programadas en esas fechas')}
         </label>
         <Button type='submit' className='h-11 rounded-full' disabled={pending || !from}>
-          Añadir días no laborables
+          {t('Añadir días no laborables')}
         </Button>
       </form>
     </div>

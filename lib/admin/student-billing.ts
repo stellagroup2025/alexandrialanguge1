@@ -2,6 +2,7 @@
  * Cobros → «Por alumno»: qué pasa con los pagos de cada alumno, en una fila.
  * Funciones puras (sin base de datos) para poder probarlas.
  */
+import { interpolate, type T } from '@/lib/i18n/core'
 
 export type StudentBillingState = 'overdue' | 'owes' | 'unfinished' | 'ok' | 'idle'
 
@@ -47,9 +48,9 @@ export function sortBillingRows<T extends StudentBillingInput & { name: string }
 }
 
 /** «2 dadas · 1 próxima» (o «Sin clases»). */
-export function lessonsSummary(done: number, upcoming: number): string {
+export function lessonsSummary(done: number, upcoming: number, t: T = (s, v) => interpolate(s, v)): string {
   const parts: string[] = []
-  if (done) parts.push(`${done} ${done === 1 ? 'dada' : 'dadas'}`)
-  if (upcoming) parts.push(`${upcoming} ${upcoming === 1 ? 'próxima' : 'próximas'}`)
-  return parts.length ? parts.join(' · ') : 'Sin clases'
+  if (done) parts.push(done === 1 ? t('{n} dada', { n: done }) : t('{n} dadas', { n: done }))
+  if (upcoming) parts.push(upcoming === 1 ? t('{n} próxima', { n: upcoming }) : t('{n} próximas', { n: upcoming }))
+  return parts.length ? parts.join(' · ') : t('Sin clases')
 }

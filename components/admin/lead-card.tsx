@@ -14,6 +14,7 @@ import { usePanelLinks } from './panel-sheet'
 import { StudentFormDialog } from './student-form-dialog'
 import { StatusPill } from './ui'
 import { useServerAction } from './use-server-action'
+import { useI18n } from './i18n'
 
 export type Lead = {
   id: string
@@ -35,6 +36,7 @@ const STATUS: Record<Lead['status'], { label: string; tone: Tone }> = {
 }
 
 export function LeadCard({ lead, timezone }: { lead: Lead; timezone: string }) {
+  const { t, lang } = useI18n()
   const data = useAdminData()
   const links = usePanelLinks()
   const { run, pending } = useServerAction()
@@ -46,18 +48,18 @@ export function LeadCard({ lead, timezone }: { lead: Lead; timezone: string }) {
     run(() => setLeadStatusAction({ id: lead.id, status }), { success: msg })
 
   async function remove() {
-    if (!window.confirm(`¿Borrar el contacto de ${lead.name}? Se eliminan su mensaje y sus datos. No se puede deshacer.`)) return
+    if (!window.confirm(t('¿Borrar el contacto de {name}? Se eliminan su mensaje y sus datos. No se puede deshacer.', { name: lead.name }))) return
     await run(() => deleteLeadAction({ id: lead.id }), { success: 'Contacto borrado.' })
   }
 
   return (
-    <article className='rounded-xl border bg-white p-3' aria-label={`Contacto de ${lead.name}`}>
+    <article className='rounded-xl border bg-white p-3' aria-label={t('Contacto de {name}', { name: lead.name })}>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <div className='min-w-0'>
           <p className='font-medium truncate'>{lead.name}</p>
-          <p className='text-xs text-zinc-500'>{formatDateTime(lead.created_at, timezone)}</p>
+          <p className='text-xs text-zinc-500'>{formatDateTime(lead.created_at, timezone, lang)}</p>
         </div>
-        <StatusPill tone={st.tone}>{st.label}</StatusPill>
+        <StatusPill tone={st.tone}>{t(st.label)}</StatusPill>
       </div>
 
       {lead.message && <p className='mt-2 whitespace-pre-wrap break-words text-sm text-zinc-800'>{lead.message}</p>}
@@ -89,33 +91,33 @@ export function LeadCard({ lead, timezone }: { lead: Lead; timezone: string }) {
       <div className='mt-2 flex flex-wrap gap-2 border-t pt-2'>
         {lead.status === 'new' && (
           <Button size='sm' variant='secondary' className='h-9' disabled={pending} onClick={() => setStatus('contacted', 'Marcado como contactado.')}>
-            <Check aria-hidden /> Marcar contactado
+            <Check aria-hidden /> {t('Marcar contactado')}
           </Button>
         )}
         {lead.student_id ? (
           <Button asChild size='sm' variant='secondary' className='h-9'>
             <Link href={links.student(lead.student_id)} scroll={false}>
-              Ver ficha del alumno
+              {t('Ver ficha del alumno')}
             </Link>
           </Button>
         ) : (
           lead.status !== 'archived' && (
             <Button size='sm' variant='secondary' className='h-9' disabled={pending} onClick={() => setCreating(true)}>
-              <UserPlus aria-hidden /> Dar de alta como alumno
+              <UserPlus aria-hidden /> {t('Dar de alta como alumno')}
             </Button>
           )
         )}
         {lead.status === 'archived' ? (
           <Button size='sm' variant='ghost' className='h-9' disabled={pending} onClick={() => setStatus('contacted', 'Contacto recuperado.')}>
-            <ArchiveRestore aria-hidden /> Recuperar
+            <ArchiveRestore aria-hidden /> {t('Recuperar')}
           </Button>
         ) : (
           <Button size='sm' variant='ghost' className='h-9' disabled={pending} onClick={() => setStatus('archived', 'Contacto archivado.')}>
-            <Archive aria-hidden /> Archivar
+            <Archive aria-hidden /> {t('Archivar')}
           </Button>
         )}
         <Button size='sm' variant='ghost' className='h-9 text-red-700 hover:text-red-800' disabled={pending} onClick={remove}>
-          <Trash2 aria-hidden /> Borrar
+          <Trash2 aria-hidden /> {t('Borrar')}
         </Button>
       </div>
 

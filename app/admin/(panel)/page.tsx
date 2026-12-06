@@ -21,8 +21,12 @@ import { TeacherFilter } from '@/components/admin/teacher-filter'
 import { StudentFilter } from '@/components/admin/student-filter'
 import { PROVIDER_LABEL } from '@/lib/integrations/config'
 import { cn } from '@/lib/utils'
+import { getI18n } from '@/lib/i18n/server'
 
-export const metadata: Metadata = { title: 'Calendario' }
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n()
+  return { title: t('Calendario') }
+}
 
 type Sp = Record<string, string | undefined>
 
@@ -32,6 +36,7 @@ type Sp = Record<string, string | undefined>
  */
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Sp> }) {
   const ctx = await requireAdmin()
+  const { t } = await getI18n()
   const tz = ctx.timezone
   const today = todayIso(tz)
   const sp = await searchParams
@@ -118,48 +123,52 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
   return (
     <AdminDataProvider value={adminData}>
-      <div className='mb-3 flex gap-2 overflow-x-auto pb-1 -mx-1 px-1' aria-label='Avisos'>
+      <div className='mb-3 flex gap-2 overflow-x-auto pb-1 -mx-1 px-1' aria-label={t('Avisos')}>
         {adminData.teachers.length > 1 && <TeacherFilter teachers={adminData.teachers} current={prof} />}
         {adminData.students.length > 1 && <StudentFilter students={adminData.students} selected={al} />}
         {newLeadsCount > 0 && (
           <Chip href={panelHref(sp, 'contactos')} tone='info' icon={Inbox}>
-            {newLeadsCount} contacto{newLeadsCount > 1 ? 's' : ''} nuevo{newLeadsCount > 1 ? 's' : ''} de la web
+            {newLeadsCount > 1
+              ? t('{n} contactos nuevos de la web', { n: newLeadsCount })
+              : t('{n} contacto nuevo de la web', { n: newLeadsCount })}
           </Chip>
         )}
         {staleCount > 0 && (
           <Chip href={panelHref(sp, 'pendientes')} tone='warning' icon={AlertTriangle}>
-            {staleCount} sin finalizar
+            {t('{n} sin finalizar', { n: staleCount })}
           </Chip>
         )}
         <Chip href={panelHref(sp, 'cobros')} tone={pending > 0 ? (overdue ? 'danger' : 'warning') : 'neutral'} icon={Wallet}>
-          {pending > 0 ? `Te deben ${formatCents(pending)}` : 'Nadie te debe'}
+          {pending > 0 ? t('Te deben {amount}', { amount: formatCents(pending) }) : t('Nadie te debe')}
         </Chip>
         <Chip href={panelHref(sp, 'cobros')} tone='success' icon={Euro}>
-          Cobrado este mes {formatCents(receivedMonth)}
+          {t('Cobrado este mes {amount}', { amount: formatCents(receivedMonth) })}
         </Chip>
         {cashDue && (
           <Chip href={panelHref(sp, 'cobros', { efectivo: '1' })} tone='warning' icon={Wallet}>
-            Enviar resumen de efectivo a {ctx.settings.cash_collector_name}
+            {t('Enviar resumen de efectivo a {name}', { name: ctx.settings.cash_collector_name ?? '' })}
           </Chip>
         )}
         {missingMonthly > 0 && (
           <Chip href={panelHref(sp, 'cobros')} tone='warning' icon={Euro}>
-            {missingMonthly} mensualidad{missingMonthly > 1 ? 'es' : ''} por generar
+            {missingMonthly > 1
+              ? t('{n} mensualidades por generar', { n: missingMonthly })
+              : t('{n} mensualidad por generar', { n: missingMonthly })}
           </Chip>
         )}
         {unconfirmedTomorrow > 0 && (
           <Chip href={calendarHref(sp, { v: 'dia', d: addDays(today, 1) })} tone='info' icon={CalendarClock}>
-            Mañana: {unconfirmedTomorrow} sin confirmar
+            {t('Mañana: {n} sin confirmar', { n: unconfirmedTomorrow })}
           </Chip>
         )}
         {videoErrors.map((c) => (
           <Chip key={c.provider} href={panelHref(sp, 'ajustes')} tone='danger' icon={Video}>
-            {PROVIDER_LABEL[c.provider]}: necesita reconectar
+            {t('{provider}: necesita reconectar', { provider: PROVIDER_LABEL[c.provider] })}
           </Chip>
         ))}
         {lowPackages.map((s) => (
           <Chip key={s.id} href={studentHref(sp, s.id)} tone='warning' icon={Package}>
-            Bono de {s.first_name}: {remaining.get(s.id) ?? 0}
+            {t('Bono de {name}: {n}', { name: s.first_name, n: remaining.get(s.id) ?? 0 })}
           </Chip>
         ))}
       </div>

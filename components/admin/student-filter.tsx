@@ -6,6 +6,7 @@ import { ChevronDown, Search, Users } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { calendarHref } from '@/lib/admin/panel-href'
 import { cn } from '@/lib/utils'
+import { useI18n } from './i18n'
 import { startNavigation } from './navigation-progress'
 
 type Option = { id: string; first_name: string; last_name: string }
@@ -14,6 +15,7 @@ type Option = { id: string; first_name: string; last_name: string }
 export function StudentFilter({ students, selected }: { students: Option[]; selected: string[] }) {
   const router = useRouter()
   const params = useSearchParams()
+  const { t } = useI18n()
   const [query, setQuery] = useState('')
   // La casilla se marca al instante; la URL (y las clases) llegan después.
   const [current, setCurrent] = useState(selected)
@@ -32,10 +34,10 @@ export function StudentFilter({ students, selected }: { students: Option[]; sele
 
   const label =
     selected.length === 0
-      ? 'Todos los alumnos'
+      ? t('Todos los alumnos')
       : selected.length === 1
-        ? name(students.find((s) => s.id === selected[0]) ?? { id: '', first_name: '1 alumno', last_name: '' })
-        : `${selected.length} alumnos`
+        ? name(students.find((s) => s.id === selected[0]) ?? { id: '', first_name: t('1 alumno'), last_name: '' })
+        : t('{n} alumnos', { n: selected.length })
 
   return (
     <Popover>
@@ -44,7 +46,7 @@ export function StudentFilter({ students, selected }: { students: Option[]; sele
           'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium',
           selected.length ? 'bg-primary text-primary-foreground border-primary' : 'bg-white',
         )}
-        aria-label={`Filtrar por alumno: ${label}`}
+        aria-label={t('Filtrar por alumno: {label}', { label })}
       >
         <Users className='h-4 w-4' aria-hidden />
         {label}
@@ -57,12 +59,12 @@ export function StudentFilter({ students, selected }: { students: Option[]; sele
             type='search'
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder='Buscar alumno'
-            aria-label='Buscar alumno'
+            placeholder={t('Buscar alumno')}
+            aria-label={t('Buscar alumno')}
             className='h-10 w-full rounded-md border border-input bg-white pl-8 pr-2 text-sm'
           />
         </div>
-        <ul className='max-h-72 overflow-y-auto' aria-label='Alumnos'>
+        <ul className='max-h-72 overflow-y-auto' aria-label={t('Alumnos')}>
           {visible.map((s) => (
             <li key={s.id}>
               <label className='flex min-h-[40px] cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-accent'>
@@ -76,11 +78,11 @@ export function StudentFilter({ students, selected }: { students: Option[]; sele
               </label>
             </li>
           ))}
-          {visible.length === 0 && <li className='px-2 py-3 text-sm text-muted-foreground'>Ningún alumno con ese nombre.</li>}
+          {visible.length === 0 && <li className='px-2 py-3 text-sm text-muted-foreground'>{t('Ningún alumno con ese nombre.')}</li>}
         </ul>
         {current.length > 0 && (
           <button type='button' onClick={() => go([])} className='mt-2 h-10 w-full rounded-full border text-sm font-medium hover:bg-accent'>
-            Ver todos los alumnos
+            {t('Ver todos los alumnos')}
           </button>
         )}
       </PopoverContent>
