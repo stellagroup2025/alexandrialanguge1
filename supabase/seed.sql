@@ -41,6 +41,8 @@ begin
 
   v_ws := public.bootstrap_workspace(v_user, 'Academia de prueba', 'Profe Demo');
   v_ws2 := public.bootstrap_workspace(v_other, 'Otro workspace', 'Otra profe');
+  -- Los mensajes del formulario de la web (/contacto) llegan a la academia de prueba.
+  insert into private.web_contact_target (workspace_id) values (v_ws);
 
   update public.settings set default_price_cents = 2000, default_meeting_url = 'https://meet.example.test/clase'
   where workspace_id = v_ws;

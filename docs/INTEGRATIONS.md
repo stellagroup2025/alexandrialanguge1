@@ -129,12 +129,20 @@ autorizada (PSD2/agregador), que no está contratada.
 `/admin/cobros/exportar?from=AAAA-MM-DD&to=AAAA-MM-DD` (botón en Cobros): cobros y devoluciones del periodo con `;` como separador, coma decimal y BOM
 UTF-8 (Excel en español lo abre bien). No es una factura.
 
+## Formulario de contacto de la web
+
+`/contacto` guarda cada mensaje en `leads` (función `submit_contact`, ver `SECURITY.md`). En el
+calendario aparece el aviso «N contactos nuevos de la web», que abre `?panel=contactos`: mensaje,
+WhatsApp (`wa.me`), email y teléfono, «Marcar contactado», «Dar de alta como alumno» (abre el
+formulario de alumno relleno y enlaza el contacto), archivar y borrar. También se llega desde
+Alumnos → «Contactos de la web». **No envía avisos por email**: haría falta un servicio de correo
+(contratarlo requiere autorización).
+
 ## Preparadas, sin activar
 
 | Integración | Estado |
 | --- | --- |
 | Enlaces de confirmación `/confirmar/[token]` | Tabla `confirmation_tokens` (sólo hash del token). Falta la ruta pública y el envío |
-| Captación de leads desde `/contacto` | Tabla `leads` con estados. Falta conectar el formulario público (hoy no envía nada) y la pantalla |
 | Portal de alumnos `/alumnos` y reservas `/reservar` | No creadas para no añadir URLs públicas sin contenido. Ver `ROADMAP.md` |
 | Google Calendar / ICS | No implementado |
 | Microsoft Teams | No implementado (mismo esquema que Zoom/Meet si hiciera falta) |

@@ -228,6 +228,7 @@ export type Database = {
           created_at: string
           email: string | null
           id: string
+          ip_hash: string | null
           message: string | null
           name: string
           notes: string | null
@@ -242,6 +243,7 @@ export type Database = {
           created_at?: string
           email?: string | null
           id?: string
+          ip_hash?: string | null
           message?: string | null
           name: string
           notes?: string | null
@@ -256,6 +258,7 @@ export type Database = {
           created_at?: string
           email?: string | null
           id?: string
+          ip_hash?: string | null
           message?: string | null
           name?: string
           notes?: string | null
@@ -1555,6 +1558,16 @@ export type Database = {
           p_weekdays: number[]
         }
         Returns: string
+      }
+      submit_contact: {
+        Args: {
+          p_email: string
+          p_ip_hash?: string
+          p_message: string
+          p_name: string
+          p_phone: string
+        }
+        Returns: undefined
       }
       void_charge: {
         Args: { p_charge_id: string; p_reason: string }

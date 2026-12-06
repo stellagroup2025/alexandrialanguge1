@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { AlertTriangle, CalendarClock, Euro, Package, Video, Wallet } from 'lucide-react'
+import { AlertTriangle, CalendarClock, Euro, Inbox, Package, Video, Wallet } from 'lucide-react'
 import { requireAdmin } from '@/lib/admin/context'
 import { addDays, addMonths, dayRangeUtc, isIsoDate, localRangeUtc, startOfMonth, startOfWeek, todayIso } from '@/lib/admin/dates'
 import { formatCents } from '@/lib/admin/money'
@@ -9,6 +9,7 @@ import { ensureSeriesHorizon, loadAdminData, loadLessons, loadPackageRemaining, 
 import { AdminDataProvider } from '@/components/admin/admin-data'
 import { Calendar, type CalendarView } from '@/components/admin/calendar'
 import { BillingPanel } from '@/components/admin/panels/billing-panel'
+import { LeadsPanel } from '@/components/admin/panels/leads-panel'
 import { PendingPanel } from '@/components/admin/panels/pending-panel'
 import { SettingsPanel } from '@/components/admin/panels/settings-panel'
 import { StudentPanel } from '@/components/admin/panels/student-panel'
@@ -23,7 +24,7 @@ type Sp = Record<string, string | undefined>
 
 /**
  * Pantalla única del panel: el calendario. Todo lo demás (alumno, alumnos,
- * cobros, ajustes, pendientes) se abre como panel encima, según la URL.
+ * cobros, ajustes, pendientes, contactos) se abre como panel encima, según la URL.
  */
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Sp> }) {
   const ctx = await requireAdmin()
@@ -42,7 +43,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const tomorrow = dayRangeUtc(addDays(today, 1), tz)
   const monthRange = localRangeUtc(startOfMonth(today), addMonths(startOfMonth(today), 1), tz)
 
-  const [adminData, lessons, timeOff, stale, balances, monthSum, tomorrowLessons, billingStudents, videoConns] = await Promise.all([
+  const [adminData, lessons, timeOff, stale, balances, monthSum, tomorrowLessons, billingStudents, videoConns, newLeads] = await Promise.all([
     loadAdminData(ctx),
     loadLessons(ctx, range.from, range.to, { includeCancelled: true }),
     loadTimeOff(ctx, from, addDays(to, -1)),
@@ -64,6 +65,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       .lt('starts_at', tomorrow.to),
     ctx.supabase.from('students').select('id, first_name, billing_mode').eq('workspace_id', ctx.workspaceId).eq('status', 'active').in('billing_mode', ['monthly_fixed', 'package']),
     ctx.supabase.from('video_connections').select('provider, last_error').eq('workspace_id', ctx.workspaceId),
+    ctx.supabase.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_id', ctx.workspaceId).eq('status', 'new'),
   ])
 
   // Avisos: sólo lo que pide acción. Cada uno abre su panel.
@@ -93,14 +95,22 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
   let panel: React.ReactNode = null
   if (sp.alumno) panel = <StudentPanel ctx={ctx} id={sp.alumno} />
-  else if (sp.panel === 'alumnos') panel = <StudentsPanel ctx={ctx} />
+  else if (sp.panel === 'alumnos') panel = <StudentsPanel ctx={ctx} sp={sp} />
   else if (sp.panel === 'cobros') panel = <BillingPanel ctx={ctx} sp={sp} />
   else if (sp.panel === 'ajustes') panel = <SettingsPanel ctx={ctx} flash={{ video: sp.video, msg: sp.video_msg }} />
   else if (sp.panel === 'pendientes') panel = <PendingPanel ctx={ctx} />
+  else if (sp.panel === 'contactos') panel = <LeadsPanel ctx={ctx} sp={sp} />
+
+  const newLeadsCount = newLeads.count ?? 0
 
   return (
     <AdminDataProvider value={adminData}>
       <div className='mb-3 flex gap-2 overflow-x-auto pb-1 -mx-1 px-1' aria-label='Avisos'>
+        {newLeadsCount > 0 && (
+          <Chip href={panelHref(sp, 'contactos')} tone='info' icon={Inbox}>
+            {newLeadsCount} contacto{newLeadsCount > 1 ? 's' : ''} nuevo{newLeadsCount > 1 ? 's' : ''} de la web
+          </Chip>
+        )}
         {staleCount > 0 && (
           <Chip href={panelHref(sp, 'pendientes')} tone='warning' icon={AlertTriangle}>
             {staleCount} sin finalizar

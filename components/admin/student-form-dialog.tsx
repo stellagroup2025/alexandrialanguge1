@@ -42,6 +42,7 @@ export function StudentFormDialog({
   defaults,
   slot,
   stayAfterCreate,
+  onCreated,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -52,6 +53,8 @@ export function StudentFormDialog({
   slot?: { date: string; time: string }
   /** No abrir la ficha al crear (se queda en el calendario). */
   stayAfterCreate?: boolean
+  /** Se llama con el id del alumno recién creado (p. ej. para enlazar un contacto de la web). */
+  onCreated?: (id: string) => void | Promise<void>
 }) {
   const router = useRouter()
   const links = usePanelLinks()
@@ -140,6 +143,7 @@ export function StudentFormDialog({
       )
       if (!lr?.ok) return
     }
+    if (!isEdit && onCreated && 'id' in r && r.id) await onCreated(r.id as string)
     onOpenChange(false)
     if (!isEdit && !stayAfterCreate && 'id' in r && r.id) router.push(links.student(r.id as string), { scroll: false })
   }

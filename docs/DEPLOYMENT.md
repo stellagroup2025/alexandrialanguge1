@@ -43,6 +43,10 @@ SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<clave> \
 # 3. Variables en Vercel y desplegar la rama tras revisarla (preview primero)
 ```
 
+Los mensajes del formulario `/contacto` llegan solos a la academia si sólo hay una. Si hubiera
+más de una, indicar cuál (SQL Editor): `insert into private.web_contact_target (workspace_id)
+values ('<id>');`. Poner `CONTACT_IP_SALT` en Vercel (texto aleatorio largo).
+
 `supabase/seed.sql` es **sólo para local**: `supabase db push` no lo ejecuta. No lo ejecutes en
 producción (crea usuarias de prueba con contraseñas conocidas).
 

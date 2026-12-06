@@ -27,13 +27,13 @@
       pone ya Vercel.
 - [ ] Decidir cuánto tiempo se guarda el historial y los alumnos archivados, y automatizar el borrado.
 - [ ] Revisión de privacidad (ver `SECURITY.md` → RGPD).
-- [ ] **Formulario de contacto público**: hoy no envía nada. Conectarlo a `leads` (Server Action con
-      Zod, límite de envíos y aviso de privacidad) sin cambiar su diseño. Requiere aprobación porque
-      toca la web pública.
+- [x] Formulario de contacto público conectado a `leads` (validación, límites, anti-bots).
+- [ ] Aviso de privacidad junto al formulario de contacto (cambia texto público: requiere aprobación).
+- [ ] Aviso por email cuando llega un contacto (requiere contratar un servicio de correo).
 
 ### Producto
 
-- [ ] Pantalla de leads (tabla `leads` ya creada): nuevo → contactado → prueba → alumno.
+- [x] Contactos de la web en el panel: nuevo → contactado → alumno (o archivado/borrado).
 - [ ] Importación de alumnos por CSV (con vista previa y saldo inicial `opening_balance`).
 - [ ] Día de vencimiento de mensualidades configurable (hoy vencen el día 1).
 - [ ] Informes: evolución mensual de ingresos y horas, por alumno.

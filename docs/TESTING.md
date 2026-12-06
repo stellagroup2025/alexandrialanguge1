@@ -1,12 +1,12 @@
 # Pruebas
 
-## Resumen (última ejecución: 5 de diciembre de 2026)
+## Resumen (última ejecución: 6 de diciembre de 2026)
 
 | Tipo | Comando | Resultado |
 | --- | --- | --- |
 | Unitarias (Vitest) | `npm test` | 79/79 |
-| Base de datos (pgTAP) | `npm run test:db` | 77/77 |
-| Extremo a extremo (Playwright) | `npm run test:e2e` | 18/18 |
+| Base de datos (pgTAP) | `npm run test:db` | 94/94 |
+| Extremo a extremo (Playwright) | `npm run test:e2e` | 20/20 |
 | Tipos | `npm run typecheck` | Sólo fallan 6 errores previos en `components/loading-indicator.tsx` (no usado) |
 | Lint del panel | `npm run lint:panel` | Sin errores ni avisos |
 | Lint completo | `npm run lint` | 17 errores y 4 avisos, todos en archivos públicos previos |
@@ -39,6 +39,11 @@ sigue entrando; el historial guarda «(cambiado)» sin el teléfono y ningún re
 personales; borrar datos sólo de archivados, conserva cargos y pagos, es idempotente y anónimo no
 puede.
 
+`contact_test.sql`: un anónimo puede enviar el formulario pero no leer, cambiar, borrar ni
+insertar directamente en `leads`, ni ver a qué academia llegan; se guarda en la academia
+configurada como «nuevo»; validación de nombre, email, teléfono y longitud del mensaje; límite de
+3 por hora por email (sin distinguir mayúsculas) y por conexión.
+
 `video_test.sql`: la profesora ve su conexión y la asistencia; los tokens son ilegibles desde el
 cliente; el cliente no puede inventar asistencias, desconectar ni cambiar la cuenta; otro espacio
 y anónimos no ven nada.
@@ -70,6 +75,10 @@ npm run test:e2e
 - `movil.spec.ts`: cabecera, tira de días y botón + visibles; ningún desbordamiento horizontal en
   las vistas y paneles.
 - `web-publica.spec.ts`: las 4 páginas públicas responden, sin noindex ni enlaces al panel.
+- `contacto.spec.ts`: enviar `/contacto` → «¡Mensaje enviado!» → se guarda (con resumen de IP, no
+  la IP) → aviso en el calendario → panel de contactos → «Marcar contactado» → «Dar de alta como
+  alumno» con los datos ya rellenos y el contacto enlazado. Un envío con el campo oculto relleno
+  no se guarda. Borra lo que crea al terminar.
 - `videollamada.spec.ts` (**Zoom simulado**): el webhook responde al reto de Zoom y rechaza firmas
   falsas; eventos firmados de entrada/salida en la sala de Ana → la clase muestra
   «Se conectó · 45 min»; de reuniones ajenas no se guarda nada. Se salta si faltan en

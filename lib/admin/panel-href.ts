@@ -3,7 +3,7 @@
  * (alumno, alumnos, cobros, ajustes, pendientes) indicado en la URL. Así el
  * botón "atrás" del móvil cierra el panel y se puede compartir/recargar.
  */
-export type PanelKey = 'alumnos' | 'cobros' | 'ajustes' | 'pendientes'
+export type PanelKey = 'alumnos' | 'cobros' | 'ajustes' | 'pendientes' | 'contactos'
 
 /** Parámetros del calendario que se conservan al abrir y cerrar paneles. */
 const CALENDAR_KEYS = ['v', 'd'] as const

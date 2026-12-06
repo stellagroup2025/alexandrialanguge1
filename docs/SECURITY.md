@@ -140,5 +140,25 @@ El sistema **no hace a nadie cumplir automáticamente** el RGPD. Antes de usarlo
 
 ## Formulario de contacto público
 
-Hoy no envía nada y escribe los datos en la consola del navegador (ver `EXISTING_PROJECT.md`).
-No es un problema de seguridad del servidor, pero sí de producto: los contactos se pierden.
+Antes no enviaba nada (los mensajes se perdían y se escribían en la consola del navegador).
+Ahora:
+
+- La Server Action `app/contacto/actions.ts` valida con Zod y llama con la clave **pública**
+  (anon) a `public.submit_contact`. Es la única función que puede ejecutar un visitante: sólo
+  **inserta** un contacto. El anónimo no puede leer, cambiar ni borrar `leads` (RLS + sin
+  permisos), ni ver a qué academia llegan.
+- La base de datos vuelve a validar (nombre, email, teléfono E.164, mensaje ≤ 4000) y limita
+  los envíos: 3 por hora por email o por conexión y 30 por hora en total.
+- La IP **no se guarda**: sólo un resumen SHA-256 con sal (`CONTACT_IP_SALT`) que cambia cada
+  día, para el límite por conexión.
+- Anti-bots: campo oculto (`empresa`) y tiempo mínimo de 2 s. A un bot se le responde «enviado»
+  pero no se guarda nada.
+- Los mensajes llegan a la academia indicada en `private.web_contact_target` o, si no hay
+  ninguna indicada, a la única que exista (producción). Con más de una y ninguna indicada, el
+  formulario muestra un error en lugar de guardar en la equivocada.
+- Los errores se muestran a la persona en español; los inesperados se registran con
+  `redactForLog` (sin datos personales).
+- `leads` no pasa por el historial (`audit_logs`). Un contacto se puede borrar desde el panel
+  (derecho de supresión); al borrar los datos de un alumno se borran también sus contactos.
+- Pendiente (requiere aprobación porque cambia texto público): un aviso de privacidad junto al
+  botón de enviar (responsable, finalidad, derechos).

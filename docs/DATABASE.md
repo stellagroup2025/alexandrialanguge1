@@ -26,7 +26,8 @@ Tipos TypeScript generados en `lib/supabase/database.types.ts` (`npm run db:type
 | `packages`, `student_packages`, `package_movements` | Catálogo de bonos, bonos vendidos y movimientos (consumo, devolución de sesión, ajuste) |
 | `message_templates`, `message_logs` | Plantillas de WhatsApp y registro de mensajes abiertos/enviados |
 | `confirmation_tokens` | Preparada para enlaces de confirmación (sólo se guarda el hash). Sin uso todavía |
-| `leads` | Preparada para captar contactos de la web. Sin uso todavía |
+| `leads` | Mensajes del formulario `/contacto` (vía `submit_contact`, único acceso anónimo: sólo insertar). Guarda un resumen diario de la IP (`ip_hash`), nunca la IP |
+| `private.web_contact_target` | A qué academia llegan los mensajes de la web (opcional si sólo hay una). Fuera de la API |
 | `operation_keys` | Respuestas guardadas por clave de idempotencia |
 | `audit_logs` | Quién cambió qué y cuándo (alumnos, clases, ajustes y operaciones de dinero) |
 | `video_connections` | Cuenta de Zoom/Meet conectada por espacio (email, id de cuenta, último error y sincronización). Sin secretos. Lectura para miembros; escritura sólo servidor |
