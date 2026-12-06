@@ -304,6 +304,7 @@ export type Database = {
           created_at: string
           duration_min: number
           ends_at: string
+          group_id: string | null
           id: string
           lesson_type: string
           meeting_url: string | null
@@ -327,6 +328,7 @@ export type Database = {
           created_at?: string
           duration_min: number
           ends_at: string
+          group_id?: string | null
           id?: string
           lesson_type?: string
           meeting_url?: string | null
@@ -350,6 +352,7 @@ export type Database = {
           created_at?: string
           duration_min?: number
           ends_at?: string
+          group_id?: string | null
           id?: string
           lesson_type?: string
           meeting_url?: string | null
@@ -849,6 +852,7 @@ export type Database = {
           duration_min: number
           freq: Database["public"]["Enums"]["recurrence_freq"]
           generated_until: string | null
+          group_id: string | null
           id: string
           interval_weeks: number
           lesson_type: string
@@ -868,6 +872,7 @@ export type Database = {
           duration_min: number
           freq?: Database["public"]["Enums"]["recurrence_freq"]
           generated_until?: string | null
+          group_id?: string | null
           id?: string
           interval_weeks?: number
           lesson_type?: string
@@ -887,6 +892,7 @@ export type Database = {
           duration_min?: number
           freq?: Database["public"]["Enums"]["recurrence_freq"]
           generated_until?: string | null
+          group_id?: string | null
           id?: string
           interval_weeks?: number
           lesson_type?: string

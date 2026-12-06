@@ -49,15 +49,70 @@ function blockLook(l: LessonView) {
   return { cls: 'bg-white border-primary/40 text-foreground', label: l.confirmation_status === 'confirmed' ? 'Confirmada' : formatCents(l.price_cents) }
 }
 
+/** Un bloque del calendario: una clase o, si es en grupo, las de todos sus alumnos. */
+type CalItem = LessonView & { members?: LessonView[] }
+
+/** Junta en un bloque las clases del mismo grupo a la misma hora. */
+function mergeGroups(lessons: LessonView[]): CalItem[] {
+  const out: CalItem[] = []
+  const groups = new Map<string, LessonView[]>()
+  for (const l of lessons) {
+    if (!l.group_id) {
+      out.push(l)
+      continue
+    }
+    const key = `${l.group_id}|${l.starts_at}`
+    const g = groups.get(key)
+    if (g) g.push(l)
+    else {
+      const list = [l]
+      groups.set(key, list)
+      out.push({ ...l, members: list })
+    }
+  }
+  return out.map((it) => {
+    if (!it.members) return it
+    if (it.members.length < 2) return { ...it.members[0] }
+    const members = [...it.members].sort((a, b) => a.student.first_name.localeCompare(b.student.first_name, 'es'))
+    const active = members.filter((m) => m.status !== 'cancelled')
+    // El bloque ocupa lo que dure la más larga del grupo.
+    return { ...members[0], members, status: active.length ? active[0].status : 'cancelled', duration_min: Math.max(...members.map((m) => m.duration_min)) }
+  })
+}
+
+/** Nombre del bloque: el alumno o «Grupo: Ana, Luis…». */
+function itemName(l: CalItem, full = false) {
+  if (l.members) {
+    const names = l.members.filter((m) => m.status !== 'cancelled').map((m) => m.student.first_name)
+    return `Grupo: ${(names.length ? names : l.members.map((m) => m.student.first_name)).join(', ')}`
+  }
+  return full ? studentName(l.student) : l.student.first_name
+}
+
+/** Aspecto de un grupo: manda lo que pide acción (sin finalizar, pendiente de cobro). */
+function itemLook(l: CalItem) {
+  if (!l.members) return blockLook(l)
+  const active = l.members.filter((m) => m.status !== 'cancelled')
+  if (!active.length) return { cls: blockLook(l.members[0]).cls, label: 'Cancelada' }
+  const looks = active.map(blockLook)
+  const unfinished = looks.filter((x) => x.label === 'Sin finalizar').length
+  if (unfinished) return { ...looks.find((x) => x.label === 'Sin finalizar')!, label: `Sin finalizar (${unfinished}/${active.length})` }
+  const pending = looks.filter((x) => x.cls.includes('amber')).length
+  if (pending) return { ...looks.find((x) => x.cls.includes('amber'))!, label: `${pending} por cobrar` }
+  if (active.every((m) => m.status === 'completed' || m.status === 'no_show')) return { ...looks[0], label: `✓ Grupo de ${active.length}` }
+  const total = active.reduce((a, m) => a + m.price_cents, 0)
+  return { cls: looks[0].cls, label: `${active.length} alumnos · ${formatCents(total)}` }
+}
+
 function minutesOf(iso: string, tz: string) {
   const [h, m] = zonedParts(iso, tz).time.split(':').map(Number)
   return h * 60 + m
 }
 
-type Placed = { lesson: LessonView; start: number; end: number; lane: number; lanes: number }
+type Placed = { lesson: CalItem; start: number; end: number; lane: number; lanes: number }
 
 /** Reparte en carriles las clases que se solapan para que no se tapen. */
-function layoutDay(lessons: LessonView[], tz: string): Placed[] {
+function layoutDay(lessons: CalItem[], tz: string): Placed[] {
   const items: Placed[] = lessons
     .map((l) => {
       const start = minutesOf(l.starts_at, tz)
@@ -110,16 +165,17 @@ export function Calendar({
   const [slot, setSlot] = useState<{ date: string; time: string } | null>(null)
   const [newStudentSlot, setNewStudentSlot] = useState<{ date: string; time: string } | null>(null)
 
+  const items = useMemo(() => mergeGroups(lessons), [lessons])
   const byDay = useMemo(() => {
-    const map = new Map<string, LessonView[]>()
-    for (const l of lessons) {
+    const map = new Map<string, CalItem[]>()
+    for (const l of items) {
       const d = zonedParts(l.starts_at, tz).date
       map.set(d, [...(map.get(d) ?? []), l])
     }
     return map
-  }, [lessons, tz])
+  }, [items, tz])
   const offOn = (d: string) => timeOff.find((t) => d >= t.starts_on && d <= t.ends_on)
-  const openLesson = lessons.find((l) => l.id === openLessonId) ?? null
+  const openLesson = items.find((l) => l.id === openLessonId) ?? null
 
   const weekStart = startOfWeek(day)
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
@@ -187,12 +243,18 @@ export function Calendar({
           onOpenChange={(o) => !o && setOpenLessonId(null)}
           title={`${formatDayLong(zonedParts(openLesson.starts_at, tz).date)} · ${formatTime(openLesson.starts_at, tz)}`}
         >
-          <LessonCard lesson={openLesson} />
-          <Button asChild variant='ghost' className='h-11 rounded-full w-full'>
-            <Link href={links.student(openLesson.student.id)} scroll={false} onClick={() => setOpenLessonId(null)}>
-              <User aria-hidden /> Ver todo sobre {openLesson.student.first_name}
-            </Link>
-          </Button>
+          {openLesson.members ? (
+            <GroupCard members={openLesson.members} />
+          ) : (
+            <>
+              <LessonCard lesson={openLesson} />
+              <Button asChild variant='ghost' className='h-11 rounded-full w-full'>
+                <Link href={links.student(openLesson.student.id)} scroll={false} onClick={() => setOpenLessonId(null)}>
+                  <User aria-hidden /> Ver todo sobre {openLesson.student.first_name}
+                </Link>
+              </Button>
+            </>
+          )}
         </Sheet>
       )}
 
@@ -335,7 +397,7 @@ function WeekStrip({
   days: string[]
   day: string
   today: string
-  byDay: Map<string, LessonView[]>
+  byDay: Map<string, CalItem[]>
   view: 'dia' | 'auto'
 }) {
   const links = usePanelLinks()
@@ -382,7 +444,7 @@ function TimeGrid({
   onSlot,
 }: {
   days: string[]
-  byDay: Map<string, LessonView[]>
+  byDay: Map<string, CalItem[]>
   today: string
   tz: string
   startHour: number
@@ -477,7 +539,7 @@ function TimeGrid({
                 </div>
               )}
               {placed.map(({ lesson: l, start, lane, lanes }, idx) => {
-                const look = blockLook(l)
+                const look = itemLook(l)
                 const h = Math.max(26, l.duration_min * PX_PER_MIN - 2)
                 const time = formatTime(l.starts_at, tz)
                 return (
@@ -489,7 +551,7 @@ function TimeGrid({
                       e.stopPropagation()
                       onOpen(l.id)
                     }}
-                    aria-label={`${studentName(l.student)}, ${time}, ${look.label}`}
+                    aria-label={`${itemName(l, true)}, ${time}, ${look.label}`}
                     className={cn(
                       'absolute z-10 overflow-hidden rounded-lg border px-1.5 py-1 text-left text-xs shadow-sm hover:ring-2 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-primary',
                       look.cls,
@@ -502,8 +564,8 @@ function TimeGrid({
                     }}
                   >
                     <span className='block truncate font-semibold'>
-                      <span className='tabular font-normal'>{time}</span> {l.student.first_name}
-                      {!multi && ` ${l.student.last_name}`}
+                      <span className='tabular font-normal'>{time}</span> {l.members ? itemName(l) : l.student.first_name}
+                      {!multi && !l.members && ` ${l.student.last_name}`}
                       {/* Bloque corto: el estado va en la misma línea (nunca sólo el color). */}
                       {h < 40 && <span className='font-normal opacity-90'> · {look.label}</span>}
                     </span>
@@ -529,7 +591,7 @@ function WeekList({
 }: {
   days: string[]
   today: string
-  byDay: Map<string, LessonView[]>
+  byDay: Map<string, CalItem[]>
   offOn: (d: string) => TimeOff | undefined
   tz: string
   onOpen: (id: string) => void
@@ -549,7 +611,7 @@ function WeekList({
             ) : (
               <div className='space-y-1'>
                 {ls.map((l) => {
-                  const look = blockLook(l)
+                  const look = itemLook(l)
                   return (
                     <button
                       key={l.id}
@@ -558,7 +620,7 @@ function WeekList({
                       className={cn('flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm', look.cls)}
                     >
                       <span className='tabular font-semibold'>{formatTime(l.starts_at, tz)}</span>
-                      <span className='truncate flex-1'>{studentName(l.student)}</span>
+                      <span className='truncate flex-1'>{itemName(l, true)}</span>
                       <span className='text-xs whitespace-nowrap'>{look.label}</span>
                     </button>
                   )
@@ -581,7 +643,7 @@ function MonthGrid({
 }: {
   day: string
   today: string
-  byDay: Map<string, LessonView[]>
+  byDay: Map<string, CalItem[]>
   offOn: (d: string) => TimeOff | undefined
   tz: string
 }) {
@@ -601,7 +663,7 @@ function MonthGrid({
       <div className='grid grid-cols-7 gap-1'>
         {days.map((d) => {
           const ls = (byDay.get(d) ?? []).filter((l) => l.status !== 'cancelled')
-          const pending = ls.filter((l) => blockLook(l).cls.includes('amber')).length
+          const pending = ls.filter((l) => itemLook(l).cls.includes('amber')).length
           return (
             <Link
               key={d}
@@ -625,8 +687,8 @@ function MonthGrid({
                   </p>
                   <ul className='mt-1 hidden space-y-0.5 sm:block'>
                     {ls.slice(0, 3).map((l) => (
-                      <li key={l.id} className={cn('truncate rounded px-1 tabular', blockLook(l).cls.includes('amber') ? 'bg-amber-50 text-amber-900' : l.status === 'completed' ? 'bg-emerald-50 text-emerald-900' : 'bg-primary/5')}>
-                        {formatTime(l.starts_at, tz)} {l.student.first_name}
+                      <li key={l.id} className={cn('truncate rounded px-1 tabular', itemLook(l).cls.includes('amber') ? 'bg-amber-50 text-amber-900' : l.status === 'completed' ? 'bg-emerald-50 text-emerald-900' : 'bg-primary/5')}>
+                        {formatTime(l.starts_at, tz)} {itemName(l)}
                       </li>
                     ))}
                     {ls.length > 3 && <li className='px-1 text-muted-foreground'>+{ls.length - 3} más</li>}
@@ -637,6 +699,54 @@ function MonthGrid({
           )
         })}
       </div>
+    </div>
+  )
+}
+
+/** Clase en grupo: cada alumno con su estado; al tocarlo se gestiona su clase. */
+function GroupCard({ members }: { members: LessonView[] }) {
+  const links = usePanelLinks()
+  const [open, setOpen] = useState<string | null>(null)
+  const active = members.filter((m) => m.status !== 'cancelled')
+  const total = active.reduce((a, m) => a + m.price_cents, 0)
+  return (
+    <div className='space-y-3'>
+      <p className='text-sm text-muted-foreground'>
+        Clase en grupo · {active.length} {active.length === 1 ? 'alumno' : 'alumnos'} · {formatCents(total)} en total. Cada alumno se
+        finaliza y se cobra por separado.
+      </p>
+      <ul className='divide-y rounded-xl border bg-white' aria-label='Alumnos del grupo'>
+        {members.map((m) => {
+          const look = blockLook(m)
+          const isOpen = open === m.id
+          return (
+            <li key={m.id}>
+              <button
+                type='button'
+                aria-expanded={isOpen}
+                onClick={() => setOpen(isOpen ? null : m.id)}
+                className='flex w-full items-center justify-between gap-2 px-4 py-3 text-left hover:bg-accent/50'
+              >
+                <span className='min-w-0'>
+                  <span className='block font-medium truncate'>{studentName(m.student)}</span>
+                  <span className='block text-xs text-muted-foreground tabular'>{formatCents(m.price_cents)}</span>
+                </span>
+                <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium', look.cls)}>{look.label}</span>
+              </button>
+              {isOpen && (
+                <div className='space-y-2 border-t bg-muted/30 p-3'>
+                  <LessonCard lesson={m} />
+                  <Button asChild variant='ghost' className='h-10 rounded-full w-full'>
+                    <Link href={links.student(m.student.id)} scroll={false}>
+                      <User aria-hidden /> Ver todo sobre {m.student.first_name}
+                    </Link>
+                  </Button>
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }

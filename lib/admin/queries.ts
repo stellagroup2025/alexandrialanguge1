@@ -20,6 +20,8 @@ export type LessonView = {
   notes: string | null
   meeting_url: string | null
   series_id: string | null
+  /** Clase en grupo: las de todos los alumnos de ese grupo comparten este id. */
+  group_id: string | null
   charge: { amount_cents: number; open_cents: number } | null
   /** Conexión del alumno a su sala de Zoom/Meet (null si no se sabe). */
   attendance: Attendance | null
@@ -40,7 +42,7 @@ export type LessonView = {
 }
 
 const LESSON_SELECT =
-  'id, starts_at, ends_at, duration_min, price_cents, lesson_type, status, confirmation_status, billing, notes, meeting_url, series_id, student_id, students(id, first_name, last_name, phone, email, meeting_url, meeting_provider, billing_mode, preferred_payment_method)'
+  'id, starts_at, ends_at, duration_min, price_cents, lesson_type, status, confirmation_status, billing, notes, meeting_url, series_id, group_id, student_id, students(id, first_name, last_name, phone, email, meeting_url, meeting_provider, billing_mode, preferred_payment_method)'
 
 /** Clases en un rango, enriquecidas con estado de cobro, saldo y bono del alumno. */
 export async function loadLessons(
@@ -92,6 +94,7 @@ type RawLesson = {
   notes: string | null
   meeting_url: string | null
   series_id: string | null
+  group_id: string | null
   student_id: string
   students: {
     id: string
@@ -144,6 +147,7 @@ async function enrichLessons(ctx: AdminContext, lessons: RawLesson[]): Promise<L
         notes: l.notes,
         meeting_url: l.meeting_url,
         series_id: l.series_id,
+        group_id: l.group_id,
         charge: ch ? { amount_cents: ch.amount_cents ?? 0, open_cents: ch.open_cents ?? 0 } : null,
         attendance: attendance.get(l.id) ?? null,
         student: {
