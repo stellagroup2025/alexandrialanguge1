@@ -341,6 +341,15 @@ export default function AboutPage() {
                     Contacto
                   </Link>
                 </li>
+                <li>
+                  <a
+                    href='/admin/login'
+                    rel='nofollow'
+                    className='text-gray-300 hover:text-white transition-colors'
+                  >
+                    Acceso profesores
+                  </a>
+                </li>
               </ul>
             </div>
 
