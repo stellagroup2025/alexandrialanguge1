@@ -223,7 +223,7 @@ export async function loadPackageRemaining(ctx: AdminContext, studentIds: string
 export async function loadActiveStudents(ctx: AdminContext) {
   const { data } = await ctx.supabase
     .from('students')
-    .select('id, first_name, last_name, default_price_cents, default_duration_min, meeting_url, status')
+    .select('id, first_name, last_name, default_price_cents, default_duration_min, meeting_url, email, status')
     .eq('workspace_id', ctx.workspaceId)
     .neq('status', 'archived')
     .order('first_name')

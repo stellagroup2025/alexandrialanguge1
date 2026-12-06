@@ -17,8 +17,12 @@ export type IcsTime = {
   utc: boolean
 }
 
+export type IcsGuest = { email: string; name: string | null }
+
 export type IcsEvent = {
   uid: string
+  /** Nombre del calendario del que viene (X-WR-CALNAME). */
+  calendar: string | null
   summary: string
   start: IcsTime
   end: IcsTime | null
@@ -32,7 +36,7 @@ export type IcsEvent = {
   description: string | null
   conference: string | null
   organizer: string | null
-  attendees: string[]
+  attendees: IcsGuest[]
 }
 
 type Prop = { name: string; params: Record<string, string>; value: string }
@@ -115,6 +119,7 @@ function emailOf(v: string) {
 /** Eventos de un archivo .ics. Ignora alarmas, zonas horarias y tareas. */
 export function parseIcs(text: string): IcsEvent[] {
   const events: IcsEvent[] = []
+  let calendar: string | null = null
   let cur: Partial<IcsEvent> | null = null
   let nested = 0
   for (const line of unfold(text).split('\n')) {
@@ -132,6 +137,7 @@ export function parseIcs(text: string): IcsEvent[] {
         if (cur.start) {
           events.push({
             uid: cur.uid ?? `sin-uid-${events.length}`,
+            calendar,
             summary: cur.summary ?? '',
             start: cur.start,
             end: cur.end ?? null,
@@ -151,6 +157,7 @@ export function parseIcs(text: string): IcsEvent[] {
       }
       continue
     }
+    if (!cur && p.name === 'X-WR-CALNAME') calendar = unescapeText(p.value).trim() || null
     if (!cur || nested > 0) continue
     switch (p.name) {
       case 'UID':
@@ -197,7 +204,9 @@ export function parseIcs(text: string): IcsEvent[] {
         break
       case 'ATTENDEE': {
         const e = emailOf(p.value)
-        if (e) cur.attendees!.push(e)
+        // CN suele ser el nombre completo; si es el propio email, no aporta.
+        const cn = p.params.CN?.trim() || null
+        if (e) cur.attendees!.push({ email: e, name: cn && cn.toLowerCase() !== e && !cn.includes('@') ? cn : null })
         break
       }
     }

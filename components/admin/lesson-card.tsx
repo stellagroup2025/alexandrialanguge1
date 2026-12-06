@@ -1,5 +1,6 @@
 'use client'
 
+import { meetingName } from '@/lib/admin/meeting'
 import Link from 'next/link'
 import { useState } from 'react'
 import {
@@ -276,8 +277,8 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
               </Button>
               {isOpen && meetingUrl && (
                 <Button size='sm' variant='outline' className='h-10 rounded-full' asChild>
-                  <a href={meetingUrl} target='_blank' rel='noopener noreferrer' aria-label='Entrar en la videollamada'>
-                    <Video aria-hidden /> <span className='hidden sm:inline'>Videollamada</span>
+                  <a href={meetingUrl} target='_blank' rel='noopener noreferrer' aria-label={`Entrar en ${meetingName(meetingUrl)}`}>
+                    <Video aria-hidden /> {meetingName(meetingUrl)}
                   </a>
                 </Button>
               )}

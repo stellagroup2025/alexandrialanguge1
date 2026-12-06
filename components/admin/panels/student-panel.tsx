@@ -1,4 +1,5 @@
 import { Mail, Phone, Video } from 'lucide-react'
+import { meetingName, meetingShort } from '@/lib/admin/meeting'
 import type { AdminContext } from '@/lib/admin/context'
 import { BILLING_MODE_LABEL, PAYMENT_METHOD_LABEL, STUDENT_STATUS_LABEL, WEEKDAY_LABELS, studentName } from '@/lib/admin/labels'
 import { formatCents } from '@/lib/admin/money'
@@ -135,8 +136,9 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
           </a>
         )}
         {s.meeting_url && (
-          <a href={s.meeting_url} target='_blank' rel='noopener noreferrer' className='inline-flex items-center gap-1 hover:underline'>
-            <Video className='h-4 w-4' aria-hidden /> Videollamada
+          <a href={s.meeting_url} target='_blank' rel='noopener noreferrer' className='inline-flex min-w-0 max-w-full items-center gap-1 hover:underline'>
+            <Video className='h-4 w-4 shrink-0' aria-hidden /> {meetingName(s.meeting_url)}:{' '}
+            <span className='truncate'>{meetingShort(s.meeting_url)}</span>
           </a>
         )}
       </div>
