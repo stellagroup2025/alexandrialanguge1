@@ -9,8 +9,10 @@ import { finishLessonAction } from '@/app/admin/actions/lessons'
 import { FINISH_OPTIONS, studentName, type FinishOption } from '@/lib/admin/labels'
 import { defaultFinishOption } from '@/lib/admin/lesson-logic'
 import { formatCents } from '@/lib/admin/money'
-import { formatDateTime } from '@/lib/admin/dates'
+import { formatDateTime, formatDayLong, zonedParts } from '@/lib/admin/dates'
 import type { LessonView } from '@/lib/admin/queries'
+import { useAdminData } from './admin-data'
+import { WhatsAppDialog } from './whatsapp-dialog'
 import { Field, MoneyInput, newIdempotencyKey, Notice, Sheet } from './ui'
 import { useServerAction } from './use-server-action'
 
@@ -21,6 +23,9 @@ const WARNING_TEXT: Record<string, string> = {
   package_already_consumed: 'Esta clase ya había descontado una sesión del bono.',
   already_completed: 'La clase ya estaba finalizada; no se ha cambiado nada.',
 }
+
+/** Opciones en las que el dinero se recibe al finalizar. */
+const RECEIVED_NOW: FinishOption[] = ['bizum', 'cash', 'transfer']
 
 export function FinishLessonDialog({
   lesson,
@@ -51,6 +56,9 @@ export function FinishLessonDialog({
   const [notes, setNotes] = useState('')
   const keyRef = useRef(newIdempotencyKey())
   const { run, pending } = useServerAction()
+  const data = useAdminData()
+  // Si se ha cobrado en el momento: importe, para ofrecer la confirmación al alumno.
+  const [paid, setPaid] = useState<number | null>(null)
 
   // Al abrir: valores habituales precargados y nueva clave de idempotencia.
   useEffect(() => {
@@ -59,6 +67,7 @@ export function FinishLessonDialog({
       setDuration(lesson.duration_min)
       setPrice(lesson.price_cents)
       setNotes('')
+      setPaid(null)
       keyRef.current = newIdempotencyKey()
     }
   }, [open, initialOption, lesson.duration_min, lesson.price_cents])
@@ -95,7 +104,26 @@ export function FinishLessonDialog({
         },
       },
     )
-    if (r?.ok) onOpenChange(false)
+    if (!r?.ok) return
+    const received = RECEIVED_NOW.includes(option) && price > 0 && r.openCents === 0
+    if (received && (s.phone || s.email)) setPaid(price)
+    else onOpenChange(false)
+  }
+
+  if (paid !== null) {
+    const parts = zonedParts(lesson.starts_at, timezone)
+    return (
+      <WhatsAppDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        student={s}
+        lessonId={lesson.id}
+        templates={data.templates}
+        vars={{ nombre: s.first_name, importe: formatCents(paid), fecha: formatDayLong(parts.date), hora: parts.time }}
+        defaultTemplate='payment_received'
+        intro={`Clase finalizada y ${formatCents(paid)} cobrados. ¿Le mandas la confirmación?`}
+      />
+    )
   }
 
   return (

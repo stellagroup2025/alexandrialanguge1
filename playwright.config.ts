@@ -24,7 +24,20 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   reporter: [['list']],
   globalSetup: './tests/e2e/global-setup.ts',
-  use: { baseURL, channel: 'chrome', locale: 'es-ES', timezoneId: 'Europe/Madrid', trace: 'retain-on-failure' },
+  use: {
+    baseURL,
+    channel: 'chrome',
+    locale: 'es-ES',
+    timezoneId: 'Europe/Madrid',
+    trace: 'retain-on-failure',
+    // Las pruebas inician sesión ellas mismas: sin la entrada automática local.
+    storageState: {
+      cookies: [
+        { name: 'sin_autologin', value: '1', domain: new URL(baseURL).hostname, path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' },
+      ],
+      origins: [],
+    },
+  },
   projects: [
     { name: 'escritorio', use: { ...devices['Desktop Chrome'], channel: 'chrome' }, testIgnore: /movil\.spec/ },
     { name: 'movil', use: { ...devices['Pixel 7'], channel: 'chrome' }, testMatch: /movil\.spec/ },

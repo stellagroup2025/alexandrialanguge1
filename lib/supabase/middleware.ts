@@ -38,6 +38,16 @@ export async function updateSession(request: NextRequest) {
   const isPublic = PUBLIC_ADMIN_PATHS.some((p) => path === p || path.startsWith(`${p}/`))
 
   if (!user && !isPublic) {
+    const auto = localAutologin(request, env.url)
+    if (auto) {
+      const { error } = await supabase.auth.signInWithPassword(auto)
+      if (!error) {
+        const redirect = NextResponse.redirect(request.nextUrl)
+        response.cookies.getAll().forEach((c) => redirect.cookies.set(c))
+        return withNoIndex(redirect)
+      }
+      console.warn('[panel] Entrada automática local fallida:', error.message)
+    }
     const url = request.nextUrl.clone()
     url.pathname = '/admin/login'
     url.search = ''
@@ -82,6 +92,24 @@ export async function updateSession(request: NextRequest) {
   }
 
   return withNoIndex(response)
+}
+
+/**
+ * SÓLO desarrollo en este ordenador: entra solo con una cuenta FICTICIA del
+ * seed (ADMIN_AUTOLOGIN_EMAIL/PASSWORD en .env.local) para no escribir la
+ * contraseña cada vez. Nunca actúa en producción (`next build` fija
+ * NODE_ENV=production), ni contra un Supabase que no sea el local, ni desde
+ * otra máquina, ni en las pruebas e2e (cookie `sin_autologin`).
+ */
+function localAutologin(request: NextRequest, supabaseUrl: string) {
+  if (process.env.NODE_ENV !== 'development') return null
+  const email = process.env.ADMIN_AUTOLOGIN_EMAIL
+  const password = process.env.ADMIN_AUTOLOGIN_PASSWORD
+  if (!email || !password) return null
+  const local = (host: string) => host === 'localhost' || host === '127.0.0.1'
+  if (!local(new URL(supabaseUrl).hostname) || !local(request.nextUrl.hostname)) return null
+  if (request.cookies.has('sin_autologin')) return null
+  return { email, password }
 }
 
 function withNoIndex(response: NextResponse) {

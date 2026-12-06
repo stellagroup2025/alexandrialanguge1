@@ -16,6 +16,14 @@ test('desde el calendario: tocar la clase, finalizar con Bizum y verla cobrada',
   await finish.getByRole('button', { name: 'Confirmar' }).click()
   await expect(finish).toBeHidden()
 
+  // Cobrada en el momento: ofrece mandarle la confirmación (sólo abre WhatsApp, no envía nada).
+  const confirm = page.getByRole('dialog', { name: 'Mensaje a Ana' })
+  await expect(confirm.getByText(/Clase finalizada y 20,00\s€ cobrados\. ¿Le mandas la confirmación\?/)).toBeVisible()
+  await expect(confirm.getByLabel('Mensaje (puedes editarlo)')).toHaveValue(/He recibido tu pago de 20,00\s€/)
+  await expect(confirm.getByRole('link', { name: /Abrir WhatsApp/ })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
+  await confirm.getByRole('button', { name: 'Close' }).or(confirm.getByRole('button', { name: 'Cerrar' })).first().click()
+  await expect(confirm).toBeHidden()
+
   await expect(sheet.getByText('Realizada')).toBeVisible()
   await expect(sheet.getByText('Cobrada')).toBeVisible()
   await page.keyboard.press('Escape')
