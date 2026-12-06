@@ -37,7 +37,7 @@
 bash scripts/db-push-produccion.sh <ref> aws-0-eu-central-1.pooler.supabase.com
 
 # 2. Crear la cuenta de la profesora (en tu equipo; pide la contraseña por teclado)
-SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<clave> \
+SUPABASE_URL=https://<ref>.supabase.co \
   npm run admin:create -- profe@dominio.com "Alexandria Language" "Nombre"
 
 # 3. Variables en Vercel y desplegar la rama tras revisarla (preview primero)

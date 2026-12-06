@@ -4,22 +4,22 @@
  * El registro público está desactivado: ésta es la única forma de crear acceso.
  *
  * Uso (en tu equipo, nunca en el navegador):
- *   SUPABASE_URL=https://xxxx.supabase.co SUPABASE_SERVICE_ROLE_KEY=... \
+ *   SUPABASE_URL=https://xxxx.supabase.co \
  *     node scripts/create-admin.mjs profe@ejemplo.com "Alexandria Language" "Nombre de la profe"
  *
- * La contraseña se pide por teclado (no se pasa como argumento para que no quede
- * en el historial de la terminal). Es idempotente: si el usuario ya existe sólo
+ * La clave secreta (service_role) y la contraseña se piden por teclado sin
+ * mostrarse, para que no queden en el historial de la terminal. También se puede
+ * pasar la clave en SUPABASE_SERVICE_ROLE_KEY. Es idempotente: si el usuario ya existe sólo
  * se asegura de que tenga espacio de trabajo.
  */
 import { createClient } from '@supabase/supabase-js'
 import { createInterface } from 'node:readline'
 
 const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 const [email, workspaceName = 'Alexandria Language', teacherName = ''] = process.argv.slice(2)
 
-if (!url || !serviceKey || !email) {
-  console.error('Faltan datos. Uso: SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/create-admin.mjs <email> [nombre del espacio] [nombre de la profe]')
+if (!url || !email) {
+  console.error('Faltan datos. Uso: SUPABASE_URL=... node scripts/create-admin.mjs <email> [nombre del espacio] [nombre de la profe]')
   process.exit(1)
 }
 
@@ -35,6 +35,14 @@ function askHidden(question) {
       resolve(answer)
     })
   })
+}
+
+const serviceKey =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  (await askHidden('Clave secreta de Supabase (Settings → API Keys → service_role / secret): ')).trim()
+if (!serviceKey) {
+  console.error('Falta la clave secreta de Supabase.')
+  process.exit(1)
 }
 
 const supabase = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
