@@ -22,6 +22,14 @@ const MESSAGES: Record<string, string> = {
   no_package_available: 'El alumno no tiene un bono con sesiones disponibles.',
   allocation_exceeds_payment: 'Error de cuadre: el pago ya está asignado.',
   allocation_exceeds_charge: 'Error de cuadre: el cargo ya está cubierto.',
+  invalid_teacher: 'Elige un profesor o la gerente del equipo (con acceso al panel).',
+  invalid_role: 'Rol no válido: elige gerente o profesor/a.',
+  invalid_display_name: 'Pon un nombre (máximo 80 caracteres).',
+  user_not_found:
+    'No existe ninguna cuenta con ese email. Créala primero en Supabase → Authentication → Users → Add user, y vuelve aquí.',
+  member_elsewhere: 'Esa cuenta ya pertenece a otra academia.',
+  member_not_found: 'Esa persona no está en el equipo.',
+  cannot_change_owner: 'La cuenta maestra no se puede cambiar desde aquí.',
 }
 
 export function dbErrorMessage(error: { message?: string; code?: string } | null | undefined) {

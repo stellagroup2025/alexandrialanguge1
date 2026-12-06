@@ -43,9 +43,11 @@ export async function StudentsPanel({ ctx, sp }: { ctx: AdminContext; sp: Record
     <PanelSheet
       title='Alumnos'
       description={
-        <Link href={panelHref(sp, 'contactos')} scroll={false} className='inline-flex items-center gap-1 text-sky-700 underline underline-offset-2'>
-          <Inbox className='h-4 w-4' aria-hidden /> Contactos de la web
-        </Link>
+        ctx.seesAll ? (
+          <Link href={panelHref(sp, 'contactos')} scroll={false} className='inline-flex items-center gap-1 text-sky-700 underline underline-offset-2'>
+            <Inbox className='h-4 w-4' aria-hidden /> Contactos de la web
+          </Link>
+        ) : undefined
       }
     >
       <StudentsList

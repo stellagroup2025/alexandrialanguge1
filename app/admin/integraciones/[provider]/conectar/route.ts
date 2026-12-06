@@ -13,6 +13,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const ctx = await getActionContext()
   if (!ctx) return NextResponse.redirect(new URL('/admin/login?error=sin_acceso', request.url))
+  if (!ctx.seesAll) return NextResponse.redirect(new URL('/admin?panel=ajustes', request.url))
 
   const creds = providerCredentials(provider)
   if (!creds) return NextResponse.redirect(new URL('/admin?panel=ajustes&video=sin_configurar', request.url))

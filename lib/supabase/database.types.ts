@@ -1078,6 +1078,7 @@ export type Database = {
             | null
           private_notes: string | null
           status: Database["public"]["Enums"]["student_status"]
+          teacher_id: string | null
           updated_at: string
           workspace_id: string
         }
@@ -1109,6 +1110,7 @@ export type Database = {
             | null
           private_notes?: string | null
           status?: Database["public"]["Enums"]["student_status"]
+          teacher_id?: string | null
           updated_at?: string
           workspace_id: string
         }
@@ -1140,6 +1142,7 @@ export type Database = {
             | null
           private_notes?: string | null
           status?: Database["public"]["Enums"]["student_status"]
+          teacher_id?: string | null
           updated_at?: string
           workspace_id?: string
         }
@@ -1268,18 +1271,24 @@ export type Database = {
       workspace_members: {
         Row: {
           created_at: string
+          disabled_at: string | null
+          display_name: string | null
           role: Database["public"]["Enums"]["member_role"]
           user_id: string
           workspace_id: string
         }
         Insert: {
           created_at?: string
+          disabled_at?: string | null
+          display_name?: string | null
           role?: Database["public"]["Enums"]["member_role"]
           user_id: string
           workspace_id: string
         }
         Update: {
           created_at?: string
+          disabled_at?: string | null
+          display_name?: string | null
           role?: Database["public"]["Enums"]["member_role"]
           user_id?: string
           workspace_id?: string
@@ -1468,6 +1477,15 @@ export type Database = {
         }
         Returns: Json
       }
+      add_team_member: {
+        Args: {
+          p_display_name: string
+          p_email: string
+          p_role: Database["public"]["Enums"]["member_role"]
+          p_workspace_id: string
+        }
+        Returns: string
+      }
       bootstrap_workspace: {
         Args: { p_name: string; p_teacher_name?: string; p_user: string }
         Returns: string
@@ -1546,6 +1564,10 @@ export type Database = {
         }
         Returns: Json
       }
+      set_member_access: {
+        Args: { p_enabled: boolean; p_user_id: string; p_workspace_id: string }
+        Returns: undefined
+      }
       split_series: {
         Args: {
           p_duration_min: number
@@ -1566,6 +1588,26 @@ export type Database = {
           p_message: string
           p_name: string
           p_phone: string
+        }
+        Returns: undefined
+      }
+      team_members: {
+        Args: { p_workspace_id: string }
+        Returns: {
+          disabled_at: string
+          display_name: string
+          email: string
+          is_me: boolean
+          role: Database["public"]["Enums"]["member_role"]
+          user_id: string
+        }[]
+      }
+      update_team_member: {
+        Args: {
+          p_display_name: string
+          p_role: Database["public"]["Enums"]["member_role"]
+          p_user_id: string
+          p_workspace_id: string
         }
         Returns: undefined
       }
@@ -1599,7 +1641,7 @@ export type Database = {
       lead_status: "new" | "contacted" | "trial" | "converted" | "archived"
       lesson_billing: "charge" | "monthly" | "package" | "free"
       lesson_status: "scheduled" | "completed" | "cancelled" | "no_show"
-      member_role: "owner" | "admin"
+      member_role: "owner" | "admin" | "manager" | "teacher"
       message_status: "opened" | "sent" | "delivered" | "read" | "failed"
       payment_method:
         | "bizum"
@@ -1765,7 +1807,7 @@ export const Constants = {
       lead_status: ["new", "contacted", "trial", "converted", "archived"],
       lesson_billing: ["charge", "monthly", "package", "free"],
       lesson_status: ["scheduled", "completed", "cancelled", "no_show"],
-      member_role: ["owner", "admin"],
+      member_role: ["owner", "admin", "manager", "teacher"],
       message_status: ["opened", "sent", "delivered", "read", "failed"],
       payment_method: [
         "bizum",

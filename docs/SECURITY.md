@@ -5,7 +5,10 @@
 - Sólo email + contraseña (Supabase Auth). **Registro público desactivado** (`enable_signup = false`
   en `supabase/config.toml`; en producción hay que desactivarlo también en el panel de Supabase:
   Authentication → Sign In / Providers → "Allow new users to sign up" desactivado).
-- Las cuentas se crean con `scripts/create-admin.mjs` (clave de servicio, en local).
+- La cuenta maestra se creó con `scripts/create-admin.mjs` (o en Supabase → Authentication → Add
+  user + `bootstrap_workspace`). El resto del equipo: la cuenta maestra crea su acceso en Supabase
+  → Authentication → Users → Add user (contraseña provisional, «Auto confirm user») y después lo
+  añade en el panel, Ajustes → Equipo (`add_team_member`). Nadie más puede crear perfiles.
 - Contraseña mínima de 10 caracteres; cambio de contraseña con reautenticación
   (`secure_password_change`).
 - **Verificación en dos pasos** (código de 6 cifras de una app como Google Authenticator).
@@ -32,6 +35,23 @@
   el código si la verificación está activada).
 - Tras iniciar sesión sólo se redirige a rutas internas de `/admin` (`safeNext`), evitando
   redirecciones abiertas.
+
+## Equipo y roles
+
+| Rol | Quién | Ve | Puede |
+| --- | --- | --- | --- |
+| `owner` (cuenta maestra) | Quien administra el sistema; no da clases | Todo | Todo, y además añadir perfiles, cambiar roles y quitar el acceso a cualquiera |
+| `manager` (gerente) | Da clases y lleva la academia | Todos los alumnos, clases, cobros, contactos de la web e historial | Ajustes de la academia (precios, bonos, plantillas, vacaciones, videollamadas); quitar y devolver el acceso a profesores |
+| `teacher` (profesor/a) | Da clases | Sólo sus alumnos (`students.teacher_id`) y lo que cuelga de ellos: clases, cobros, bonos, mensajes | Trabajar con sus alumnos; crear alumnos (quedan a su nombre) |
+
+- Lo decide la base de datos: `private.member_role`, `private.sees_all` y
+  `private.can_access_student` en todas las políticas RLS; `private.lock_student` (que usan todas
+  las funciones de dinero) comprueba el acceso al alumno. Probado en `supabase/tests/roles_test.sql`.
+- Quitar el acceso (`set_member_access`) no borra nada: `workspace_members.disabled_at` hace que
+  `is_member` sea falso y el panel muestre «Esta cuenta no tiene acceso al panel».
+- Nadie puede cambiar ni quitar el acceso a la cuenta maestra desde el panel, ni a sí mismo.
+- Lo técnico (Supabase, Vercel, variables de entorno, código) queda fuera del panel: sólo quien
+  administra el sistema.
 
 ## Autorización (tres capas)
 

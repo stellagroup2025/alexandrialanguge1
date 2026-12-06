@@ -5,8 +5,8 @@
  */
 export type PanelKey = 'alumnos' | 'cobros' | 'ajustes' | 'pendientes' | 'contactos'
 
-/** Parámetros del calendario que se conservan al abrir y cerrar paneles. */
-const CALENDAR_KEYS = ['v', 'd'] as const
+/** Parámetros del calendario que se conservan al abrir y cerrar paneles (vista, día, profesor). */
+const CALENDAR_KEYS = ['v', 'd', 'prof'] as const
 /** Parámetros propios de los paneles (se quitan al cerrar). */
 const PANEL_KEYS = ['panel', 'alumno', 'p', 'from', 'to', 'video', 'video_msg'] as const
 

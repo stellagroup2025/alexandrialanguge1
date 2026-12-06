@@ -6,7 +6,7 @@ import { getActionContext } from '@/lib/admin/context'
 import { missingEnv, PROVIDER_LABEL } from '@/lib/integrations/config'
 import { createStudentRoom, integrationErrorMessage, syncGoogleAttendance } from '@/lib/integrations/service'
 import { deleteConnection } from '@/lib/integrations/store'
-import { fail, runAction, uuid } from './shared'
+import { fail, managerOnly, runAction, uuid } from './shared'
 
 const provider = z.enum(['zoom', 'google_meet'])
 
@@ -35,6 +35,8 @@ export async function unlinkStudentRoomAction(input: { studentId: string }) {
 
 export async function disconnectVideoAction(input: { provider: 'zoom' | 'google_meet' }) {
   return runAction(z.object({ provider }), input, async (ctx, d) => {
+    const denied = managerOnly(ctx)
+    if (denied) return denied
     try {
       await deleteConnection(ctx.workspaceId, d.provider)
     } catch (e) {
@@ -49,6 +51,8 @@ export async function disconnectVideoAction(input: { provider: 'zoom' | 'google_
 
 export async function setAutoMeetingProviderAction(input: { provider: 'zoom' | 'google_meet' | null }) {
   return runAction(z.object({ provider: provider.nullable() }), input, async (ctx, d) => {
+    const denied = managerOnly(ctx)
+    if (denied) return denied
     if (d.provider) {
       const { data } = await ctx.supabase
         .from('video_connections')

@@ -50,6 +50,10 @@ chocar con otros proyectos. Instalar con npm (`.npmrc` tiene `legacy-peer-deps`)
 - Verificación en dos pasos: la exige `private.is_member` en la base de datos (aal2). No crear
   accesos a datos que no pasen por `is_member`/RLS. En el panel sólo es obligatoria para la cuenta
   maestra (rol `owner`); las profesoras (`admin`), opcional. En local `ADMIN_MFA=opcional`.
+- Equipo: `owner` (cuenta maestra, no da clases), `manager` (gerente) y `teacher` (sólo sus alumnos,
+  `students.teacher_id`). La visibilidad la decide la base de datos (`private.sees_all`,
+  `private.can_access_student`); en el servidor, `ctx.seesAll`/`ctx.isOwner` y `managerOnly`/`ownerOnly`
+  en las acciones. Ver «Equipo y roles» en `docs/SECURITY.md`.
 - Datos personales: nunca en registros (`console.*` con `redactForLog`) ni en el historial. Al
   añadir una columna personal a `students`/`lessons`, añadirla a `private.personal_columns` y a
   `erase_student_personal_data` (migración nueva).

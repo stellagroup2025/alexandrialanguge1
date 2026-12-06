@@ -1,7 +1,7 @@
 'use server'
 
 import { z } from 'zod'
-import { fail, runAction, uuid } from './shared'
+import { fail, managerOnly, runAction, uuid } from './shared'
 
 /**
  * Contactos que llegan desde el formulario de la web (/contacto).
@@ -15,6 +15,8 @@ const statusSchema = z.object({
 
 export async function setLeadStatusAction(input: z.input<typeof statusSchema>) {
   return runAction(statusSchema, input, async (ctx, d) => {
+    const denied = managerOnly(ctx)
+    if (denied) return denied
     const { data, error } = await ctx.supabase
       .from('leads')
       .update({ status: d.status })
@@ -32,6 +34,8 @@ const linkSchema = z.object({ id: uuid, studentId: uuid })
 /** Tras dar de alta al alumno desde un contacto: los enlaza y marca el contacto como alumno. */
 export async function linkLeadToStudentAction(input: z.input<typeof linkSchema>) {
   return runAction(linkSchema, input, async (ctx, d) => {
+    const denied = managerOnly(ctx)
+    if (denied) return denied
     const { error: e1, data } = await ctx.supabase
       .from('leads')
       .update({ status: 'converted', student_id: d.studentId })
@@ -55,6 +59,8 @@ const deleteSchema = z.object({ id: uuid })
 /** Borra el contacto y sus datos (por ejemplo, si la persona lo pide o es spam). */
 export async function deleteLeadAction(input: z.input<typeof deleteSchema>) {
   return runAction(deleteSchema, input, async (ctx, d) => {
+    const denied = managerOnly(ctx)
+    if (denied) return denied
     const { data, error } = await ctx.supabase.from('leads').delete().eq('id', d.id).eq('workspace_id', ctx.workspaceId).select('id')
     if (error) return fail(error)
     if (!data?.length) return { ok: false as const, error: 'Ese contacto ya no existe.' }

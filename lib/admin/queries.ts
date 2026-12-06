@@ -1,5 +1,6 @@
 import 'server-only'
 import type { AdminContext } from './context'
+import type { Role, TeacherOption } from './roles'
 import type { BillingMode, ConfirmationStatus, LessonStatus, PaymentMethod } from './labels'
 import { addDays, todayIso } from './dates'
 import { lessonAttendance, ATTENDANCE_MARGIN_MIN, type Attendance } from '@/lib/integrations/attendance'
@@ -44,8 +45,10 @@ export async function loadLessons(
   ctx: AdminContext,
   fromUtc: string,
   toUtc: string,
-  opts: { includeCancelled?: boolean; studentId?: string; limit?: number; ascending?: boolean } = {},
+  opts: { includeCancelled?: boolean; studentId?: string; teacherId?: string; limit?: number; ascending?: boolean } = {},
 ): Promise<LessonView[]> {
+  const teacherStudents = opts.teacherId ? await studentIdsOf(ctx, opts.teacherId) : null
+  if (teacherStudents && teacherStudents.length === 0) return []
   let q = ctx.supabase
     .from('lessons')
     .select(LESSON_SELECT)
@@ -55,10 +58,22 @@ export async function loadLessons(
     .order('starts_at', { ascending: opts.ascending ?? true })
   if (!opts.includeCancelled) q = q.neq('status', 'cancelled')
   if (opts.studentId) q = q.eq('student_id', opts.studentId)
+  if (teacherStudents) q = q.in('student_id', teacherStudents)
   if (opts.limit) q = q.limit(opts.limit)
   const { data: lessons, error } = await q
   if (error) throw new Error(error.message)
   return enrichLessons(ctx, lessons ?? [])
+}
+
+/** Alumnos de un profesor (para filtrar el calendario de la gerencia). */
+async function studentIdsOf(ctx: AdminContext, teacherId: string) {
+  const { data, error } = await ctx.supabase
+    .from('students')
+    .select('id')
+    .eq('workspace_id', ctx.workspaceId)
+    .eq('teacher_id', teacherId)
+  if (error) throw new Error(error.message)
+  return (data ?? []).map((s) => s.id)
 }
 
 type RawLesson = {
@@ -222,6 +237,30 @@ export async function loadTemplates(ctx: AdminContext) {
   return data ?? []
 }
 
+export type TeamMember = {
+  user_id: string
+  email: string
+  display_name: string | null
+  role: Role
+  disabled_at: string | null
+  is_me: boolean
+}
+
+/** Equipo de la academia (sólo cuenta maestra y gerencia; el resto, vacío). */
+export async function loadTeam(ctx: AdminContext): Promise<TeamMember[]> {
+  if (!ctx.seesAll) return []
+  const { data, error } = await ctx.supabase.rpc('team_members', { p_workspace_id: ctx.workspaceId })
+  if (error) throw new Error(error.message)
+  return (data ?? []).map((m) => ({ ...m, role: m.role === 'admin' ? 'manager' : (m.role as Role) }))
+}
+
+/** Quién puede tener alumnos: gerente y profesores con acceso. */
+export function teacherOptions(team: TeamMember[]): TeacherOption[] {
+  return team
+    .filter((m) => (m.role === 'manager' || m.role === 'teacher') && !m.disabled_at)
+    .map((m) => ({ id: m.user_id, name: m.display_name || m.email }))
+}
+
 /** Mantiene materializadas las series recurrentes ~12 semanas por delante. */
 export async function ensureSeriesHorizon(ctx: AdminContext, untilIso?: string) {
   const horizon = untilIso ?? addDays(todayIso(ctx.timezone), 84)
@@ -241,11 +280,14 @@ export async function loadTimeOff(ctx: AdminContext, fromIso: string, toIso: str
 
 /** Datos comunes que necesitan los diálogos del cliente. */
 export async function loadAdminData(ctx: AdminContext) {
-  const [templates, students] = await Promise.all([loadTemplates(ctx), loadActiveStudents(ctx)])
+  const [templates, students, team] = await Promise.all([loadTemplates(ctx), loadActiveStudents(ctx), loadTeam(ctx)])
   return {
     timezone: ctx.timezone,
     templates,
     students,
+    role: ctx.role,
+    userId: ctx.userId,
+    teachers: teacherOptions(team),
     defaults: {
       priceCents: ctx.settings.default_price_cents,
       durationMin: ctx.settings.default_duration_min,

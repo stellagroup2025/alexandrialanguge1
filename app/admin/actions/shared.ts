@@ -41,6 +41,16 @@ export async function runAction<S extends z.ZodTypeAny, R extends { ok: true } |
   }
 }
 
+/** Ajustes de la academia, contactos y equipo: sólo cuenta maestra y gerencia. */
+export function managerOnly(ctx: AdminContext): Failure | null {
+  return ctx.seesAll ? null : { ok: false, error: 'Esto sólo lo puede cambiar la gerencia de la academia.', code: 'forbidden' }
+}
+
+/** Crear perfiles y cambiar roles: sólo la cuenta maestra. */
+export function ownerOnly(ctx: AdminContext): Failure | null {
+  return ctx.isOwner ? null : { ok: false, error: 'Esto sólo lo puede hacer la cuenta maestra.', code: 'forbidden' }
+}
+
 export function fail(error: { message?: string; code?: string } | null): { ok: false; error: string } {
   return { ok: false, error: dbErrorMessage(error) }
 }

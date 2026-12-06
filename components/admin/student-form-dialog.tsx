@@ -14,6 +14,7 @@ import { Field, MoneyInput, NativeSelect, Sheet } from './ui'
 import { WeekdayPicker } from './lesson-form-dialog'
 import { useServerAction } from './use-server-action'
 import { usePanelLinks } from './panel-sheet'
+import { useAdminData } from './admin-data'
 
 export type StudentFormValues = {
   id?: string
@@ -32,6 +33,8 @@ export type StudentFormValues = {
   private_notes: string | null
   payer_name: string | null
   payer_phone: string | null
+  /** Profesor/a del alumno. Sólo lo eligen la cuenta maestra y la gerencia. */
+  teacher_id?: string | null
 }
 
 export function StudentFormDialog({
@@ -59,8 +62,13 @@ export function StudentFormDialog({
   const router = useRouter()
   const links = usePanelLinks()
   const { run, pending } = useServerAction()
+  const data = useAdminData()
+  // Quien ve a todos elige profesor; un profesor/a crea siempre alumnos suyos.
+  const pickTeacher = data.role !== 'teacher' && data.teachers.length > 0
+  const defaultTeacher =
+    data.role === 'manager' ? data.userId : data.teachers.length === 1 ? data.teachers[0].id : null
   const isEdit = !!initial?.id
-  const [v, setV] = useState<StudentFormValues>(() => blank(defaults))
+  const [v, setV] = useState<StudentFormValues>(() => blank(defaults, defaultTeacher))
   const [withSchedule, setWithSchedule] = useState(false)
   const [weekdays, setWeekdays] = useState<number[]>([])
   const [time, setTime] = useState('17:00')
@@ -70,7 +78,7 @@ export function StudentFormDialog({
 
   useEffect(() => {
     if (open) {
-      setV(initial ?? blank(defaults))
+      setV(initial ?? blank(defaults, defaultTeacher))
       setWithSchedule(!!slot)
       const t = slot?.date ?? todayIso(timezone)
       setStartsOn(t)
@@ -104,6 +112,7 @@ export function StudentFormDialog({
           privateNotes: v.private_notes,
           payerName: v.payer_name,
           payerPhone: v.payer_phone,
+          ...(pickTeacher ? { teacherId: v.teacher_id ?? null } : {}),
           schedule:
             !isEdit && withSchedule && freq !== 'once'
               ? { freq, intervalWeeks: freq === 'biweekly' ? 2 : 1, weekdays, time, startsOn, lessonType: 'Individual' }
@@ -158,6 +167,18 @@ export function StudentFormDialog({
           <Field label='Apellidos' htmlFor='st-last'>
             <Input id='st-last' value={v.last_name} onChange={(e) => set('last_name', e.target.value)} className='h-11' maxLength={120} />
           </Field>
+          {pickTeacher && (
+            <Field label='Profesor/a' htmlFor='st-teacher' hint='Sólo esa persona (y la gerencia) verá a este alumno.'>
+              <NativeSelect id='st-teacher' value={v.teacher_id ?? ''} onChange={(e) => set('teacher_id', e.target.value || null)}>
+                <option value=''>Sin asignar</option>
+                {data.teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+          )}
           <Field label='Teléfono (WhatsApp)' htmlFor='st-phone' hint='Con prefijo si no es de España: +44…'>
             <Input id='st-phone' type='tel' inputMode='tel' value={v.phone ?? ''} onChange={(e) => set('phone', e.target.value || null)} className='h-11' placeholder='600 000 000' />
           </Field>
@@ -288,8 +309,9 @@ export function StudentFormDialog({
   )
 }
 
-function blank(defaults: { priceCents: number; durationMin: number }): StudentFormValues {
+function blank(defaults: { priceCents: number; durationMin: number }, teacherId: string | null): StudentFormValues {
   return {
+    teacher_id: teacherId,
     first_name: '',
     last_name: '',
     phone: null,

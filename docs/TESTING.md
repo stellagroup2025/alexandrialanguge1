@@ -1,12 +1,12 @@
 # Pruebas
 
-## Resumen (última ejecución: 6 de diciembre de 2026)
+## Resumen (última ejecución: 7 de diciembre de 2026)
 
 | Tipo | Comando | Resultado |
 | --- | --- | --- |
-| Unitarias (Vitest) | `npm test` | 79/79 |
-| Base de datos (pgTAP) | `npm run test:db` | 94/94 |
-| Extremo a extremo (Playwright) | `npm run test:e2e` | 20/20 |
+| Unitarias (Vitest) | `npm test` | 84/84 |
+| Base de datos (pgTAP) | `npm run test:db` | 137/137 |
+| Extremo a extremo (Playwright) | `npm run test:e2e` | 23/23 |
 | Tipos | `npm run typecheck` | Sólo fallan 6 errores previos en `components/loading-indicator.tsx` (no usado) |
 | Lint del panel | `npm run lint:panel` | Sin errores ni avisos |
 | Lint completo | `npm run lint` | 17 errores y 4 avisos, todos en archivos públicos previos |
@@ -45,6 +45,15 @@ sigue entrando; el historial guarda «(cambiado)» sin el teléfono y ningún re
 personales; borrar datos sólo de archivados, conserva cargos y pagos, es idempotente y anónimo no
 puede.
 
+`roles_test.sql`: el profesor sólo ve a su alumna y sus clases, cargos, pagos y saldos; no ve
+contactos de la web, historial ni el equipo; no puede cobrar, poner clases ni registrar mensajes de
+alumnos ajenos, ni borrar datos personales, ni cambiar ajustes; las mensualidades y el resumen de
+dinero sólo incluyen lo suyo; lo que crea queda a su nombre y no puede pasarlo a otro. La gerente
+ve todo, gestiona ajustes y reasigna alumnos, pero no crea perfiles, no cambia roles ni toca la
+cuenta maestra; puede quitar y devolver el acceso a un profesor (sin acceso no ve ni cobra nada).
+La cuenta maestra ve todo, sólo añade cuentas que existen, no mezcla academias, no crea más
+cuentas maestras y puede quitar el acceso a la gerente.
+
 `contact_test.sql`: un anónimo puede enviar el formulario pero no leer, cambiar, borrar ni
 insertar directamente en `leads`, ni ver a qué academia llegan; se guarda en la academia
 configurada como «nuevo»; validación de nombre, email, teléfono y longitud del mensaje; límite de
@@ -80,6 +89,10 @@ npm run test:e2e
   pasa a "✓ Cobrada"; tocar un hueco libre abre "Nueva clase" con esa hora.
 - `movil.spec.ts`: cabecera, tira de días y botón + visibles; ningún desbordamiento horizontal en
   las vistas y paneles.
+- `equipo.spec.ts`: el profesor sólo ve a Marta y en Ajustes sólo su cuenta; la gerente ve a
+  todos, ve el equipo sin «Añadir persona» y quita y devuelve el acceso al profesor (a la cuenta
+  maestra no le aparece ningún botón); la cuenta maestra filtra el calendario por profesor, ve de
+  quién es cada alumno y puede añadir personas.
 - `web-publica.spec.ts`: las 4 páginas públicas responden, sin noindex ni enlaces al panel.
 - `contacto.spec.ts`: el aviso de privacidad está junto al botón (con su email); enviar `/contacto` → «¡Mensaje enviado!» → se guarda (con resumen de IP, no
   la IP) → aviso en el calendario → panel de contactos → «Marcar contactado» → «Dar de alta como

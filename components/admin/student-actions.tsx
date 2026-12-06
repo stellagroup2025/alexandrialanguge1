@@ -101,7 +101,7 @@ export function StudentActions({
               <Archive /> Archivar
             </DropdownMenuItem>
           )}
-          {status === 'archived' && !erased && (
+          {status === 'archived' && !erased && data.role !== 'teacher' && (
             <DropdownMenuItem onSelect={() => setDialog('erase')} className='text-red-700 focus:text-red-700'>
               <Trash2 /> Borrar datos personales
             </DropdownMenuItem>
