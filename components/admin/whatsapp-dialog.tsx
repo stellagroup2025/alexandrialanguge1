@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, ExternalLink, Mail, MessageCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { logMessageAction, markMessageSentAction } from '@/app/admin/actions/settings'
 import { gmailComposeLink, mailtoLink } from '@/lib/admin/email'
-import { renderTemplate, whatsappLink, type TemplateVars } from '@/lib/admin/whatsapp'
+import { renderTemplate, whatsappDesktopLink, whatsappLink, whatsappWebLink, type TemplateVars } from '@/lib/admin/whatsapp'
 import { cn } from '@/lib/utils'
 import { Field, NativeSelect, Notice, Sheet } from './ui'
 
@@ -56,6 +56,11 @@ export function MessageComposer({ student, lessonId, templates, vars, defaultTem
   const [logId, setLogId] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
   const [channel, setChannel] = useState<Channel>(!student.phone && student.email ? 'email' : 'whatsapp')
+  // Móvil: wa.me abre la app. Ordenador: WhatsApp Web directo (sin la pantalla previa de wa.me).
+  const [mobile, setMobile] = useState(true)
+  useEffect(() => {
+    setMobile(window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent))
+  }, [])
 
   function changeTemplate(k: string) {
     setKey(k)
@@ -64,7 +69,7 @@ export function MessageComposer({ student, lessonId, templates, vars, defaultTem
     setSubject(t?.name ?? '')
   }
 
-  const href = student.phone ? whatsappLink(student.phone, text) : null
+  const href = student.phone ? (mobile ? whatsappLink(student.phone, text) : whatsappWebLink(student.phone, text)) : null
   const draft = student.email ? { to: student.email, subject, body: text } : null
 
   function logOpened(via: 'whatsapp_link' | 'email_link') {
@@ -125,12 +130,22 @@ export function MessageComposer({ student, lessonId, templates, vars, defaultTem
         <Textarea id='wa-text' value={text} onChange={(e) => setText(e.target.value)} rows={6} />
       </Field>
       {channel === 'whatsapp' &&
-        (href ? (
-          <Button asChild className='w-full h-12 rounded-full bg-[#1f8f4e] hover:bg-[#1a7a43] text-base'>
-            <a href={href} target='_blank' rel='noopener noreferrer' onClick={() => logOpened('whatsapp_link')}>
-              <MessageCircle aria-hidden /> Abrir WhatsApp <ExternalLink className='opacity-70' aria-hidden />
-            </a>
-          </Button>
+        (href && student.phone ? (
+          <div className='space-y-2'>
+            <Button asChild className='w-full h-12 rounded-full bg-[#1f8f4e] hover:bg-[#1a7a43] text-base'>
+              <a href={href} target='_blank' rel='noopener noreferrer' onClick={() => logOpened('whatsapp_link')}>
+                <MessageCircle aria-hidden /> {mobile ? 'Abrir WhatsApp' : 'Abrir en WhatsApp Web'}{' '}
+                <ExternalLink className='opacity-70' aria-hidden />
+              </a>
+            </Button>
+            {!mobile && (
+              <Button asChild variant='outline' className='w-full h-11 rounded-full'>
+                <a href={whatsappDesktopLink(student.phone, text)} onClick={() => logOpened('whatsapp_link')}>
+                  Abrir en la app de WhatsApp del ordenador
+                </a>
+              </Button>
+            )}
+          </div>
         ) : (
           <Notice>{student.first_name} no tiene teléfono guardado. Añádelo en su ficha.</Notice>
         ))}

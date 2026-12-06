@@ -47,3 +47,11 @@ describe('recobro: cuándo se reclamó', () => {
     expect(reminderAge(iso, '2026-12-06', 'Europe/Madrid')).toBe(label)
   })
 })
+
+describe('enlaces de WhatsApp en el ordenador (sin la pantalla previa de wa.me)', () => {
+  it('WhatsApp Web y la app de escritorio abren el chat con el texto escrito', async () => {
+    const { whatsappWebLink, whatsappDesktopLink } = await import('@/lib/admin/whatsapp')
+    expect(whatsappWebLink('+34600000003', 'Hola Ana! 20 €')).toBe('https://web.whatsapp.com/send?phone=34600000003&text=Hola%20Ana!%2020%20%E2%82%AC')
+    expect(whatsappDesktopLink('+34600000003', 'Hola')).toBe('whatsapp://send?phone=34600000003&text=Hola')
+  })
+})
