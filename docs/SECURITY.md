@@ -8,16 +8,23 @@
 - Las cuentas se crean con `scripts/create-admin.mjs` (clave de servicio, en local).
 - Contraseña mínima de 10 caracteres; cambio de contraseña con reautenticación
   (`secure_password_change`).
-- **Verificación en dos pasos obligatoria** (código de 6 cifras de una app como Google
-  Authenticator). La primera vez que la profesora entra, el panel le pide activarla con un QR
-  (`/admin/verificar`); después la pide en cada inicio de sesión.
+- **Verificación en dos pasos** (código de 6 cifras de una app como Google Authenticator).
+  **Obligatoria sólo para la cuenta maestra** (rol `owner` en `workspace_members`): la primera vez
+  que entra, el panel le pide activarla con un QR (`/admin/verificar`); después la pide en cada
+  inicio de sesión. Las profesoras (rol `admin`) entran con contraseña y pueden activarla en
+  Ajustes → Cuenta si quieren; una vez activada, se les exige igual que a la maestra.
+  - Decisión del responsable (diciembre de 2026): para las profesoras pesa más la facilidad de
+    uso. Riesgo aceptado: con la contraseña de una profesora sin verificación se ven todos los
+    datos de la academia, cobros incluidos. Contraseñas largas y distintas para cada una.
   - Se exige **en la base de datos**, no sólo en las pantallas: `private.is_member` (que usan
     todas las políticas RLS y todas las funciones de dinero) devuelve falso si la usuaria tiene
     un factor verificado y su sesión no es `aal2`. Con la contraseña robada y llamando
     directamente a la API de Supabase no se ve ningún alumno (probado en pgTAP y e2e).
-  - `ADMIN_MFA=opcional` sólo para desarrollo local. Sin la variable, es obligatoria.
-  - Límite: antes de que la profesora la active por primera vez, basta la contraseña. Hay que
-    activarla en el primer inicio de sesión (el panel no deja hacer otra cosa).
+  - `ADMIN_MFA=opcional` sólo para desarrollo local (nadie está obligado). Sin la variable, es
+    obligatoria para la cuenta maestra.
+  - Límite: antes de que la cuenta maestra la active por primera vez, basta la contraseña. Hay
+    que activarla en el primer inicio de sesión (el panel no deja hacer otra cosa).
+  - Las cuentas de profesoras nuevas deben tener rol `admin`, no `owner`.
   - **Móvil perdido**: no hay códigos de recuperación. Quien administra el despliegue la quita con
     `node scripts/reset-mfa.mjs <email>` (o Supabase → Authentication → Users → MFA) **después de
     confirmar por otra vía que lo pide ella**; al entrar se le pedirá activarla de nuevo.
@@ -41,7 +48,7 @@ usuario anónimo sin acceso.
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | App (navegador y servidor) | Públicas por diseño; la seguridad la da RLS |
 | `SUPABASE_SERVICE_ROLE_KEY` | `scripts/create-admin.mjs` y, **sólo si se usan Zoom/Meet**, el servidor (Vercel) | **Nunca** en el navegador, en Git ni con prefijo `NEXT_PUBLIC_`. En la app sólo la usa `lib/supabase/admin.ts` (`server-only`) |
 | `VIDEO_TOKEN_KEY` | Servidor | Cifra los tokens OAuth de Zoom/Google (AES-256-GCM) |
-| `ADMIN_MFA` | Servidor | **No ponerla en producción** (= obligatoria). `opcional` sólo en local |
+| `ADMIN_MFA` | Servidor | **No ponerla en producción** (= obligatoria para la cuenta maestra). `opcional` sólo en local |
 | `ZOOM_*`, `GOOGLE_*` | Servidor | Secretos de las apps OAuth de la profesora; el del webhook verifica la firma de Zoom |
 
 `.env*` está en `.gitignore` (salvo `.env.example`, sin secretos).

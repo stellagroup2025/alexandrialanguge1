@@ -27,7 +27,8 @@ del HTML (metadatos en streaming); es normal.
   (inyección de fórmulas, BOM), periodos de informes.
 - `lesson-logic.test.ts`: opción de cobro precargada y estados de cobro/clase.
 - `security.test.ts`: los registros no llevan emails, teléfonos ni valores de Postgres (sin
-  confundir fechas o ids); modo de verificación (obligatoria por defecto); qué pantalla toca
+  confundir fechas o ids); modo de verificación (obligatoria por defecto, sólo para la cuenta maestra; si no se puede
+  comprobar el rol, se exige); qué pantalla toca
   según el nivel de la sesión; redirecciones sólo dentro del panel.
 - `video.test.ts`: cifrado de tokens (ida y vuelta, manipulación, clave equivocada); variables que
   faltan; OAuth de Zoom y Google con respuestas simuladas (cabeceras, permiso retirado →

@@ -48,7 +48,8 @@ chocar con otros proyectos. Instalar con npm (`.npmrc` tiene `legacy-peer-deps`)
   funciona igual. La asistencia sólo informa: nunca finaliza ni cobra. Ver `docs/INTEGRATIONS.md`.
 - WhatsApp sólo por `wa.me`; "abierto" no es "enviado".
 - Verificación en dos pasos: la exige `private.is_member` en la base de datos (aal2). No crear
-  accesos a datos que no pasen por `is_member`/RLS. En local `ADMIN_MFA=opcional`.
+  accesos a datos que no pasen por `is_member`/RLS. En el panel sólo es obligatoria para la cuenta
+  maestra (rol `owner`); las profesoras (`admin`), opcional. En local `ADMIN_MFA=opcional`.
 - Datos personales: nunca en registros (`console.*` con `redactForLog`) ni en el historial. Al
   añadir una columna personal a `students`/`lessons`, añadirla a `private.personal_columns` y a
   `erase_student_personal_data` (migración nueva).

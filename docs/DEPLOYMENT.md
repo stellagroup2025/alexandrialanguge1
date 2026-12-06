@@ -20,9 +20,11 @@
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 
    Sin ellas el panel funciona igual y Ajustes muestra «Sin configurar».
-4. **Verificación en dos pasos**: no poner `ADMIN_MFA` en Vercel (así es obligatoria). En
+4. **Verificación en dos pasos**: no poner `ADMIN_MFA` en Vercel (así es obligatoria para la
+   cuenta maestra, rol `owner`; las profesoras, rol `admin`, entran con contraseña). En
    Supabase → Authentication → Multi-Factor, comprobar que **TOTP (app de autenticación)** está
-   activado (lo está por defecto). La profesora la activa con un QR en su primer inicio de sesión.
+   activado (lo está por defecto). La cuenta maestra la activa con un QR en su primer inicio de
+   sesión.
 5. Configuración de Auth en Supabase:
    - Desactivar "Allow new users to sign up".
    - Site URL = la URL pública; Redirect URLs: `https://<dominio>/admin/auth/callback`.
