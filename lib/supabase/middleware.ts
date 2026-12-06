@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import type { Database } from './database.types'
 import { getSupabaseEnv } from './env'
-import { mfaGate, mfaMode } from '@/lib/admin/mfa'
+import { loadMfaRequired, mfaGate } from '@/lib/admin/mfa'
 
 /** Rutas de /admin accesibles sin sesión. */
 export const PUBLIC_ADMIN_PATHS = ['/admin/login', '/admin/recuperar', '/admin/auth/callback', '/admin/manifest.webmanifest']
@@ -62,10 +62,12 @@ export async function updateSession(request: NextRequest) {
   // también la exige, esto sólo lleva a la pantalla correcta).
   if (user && !isPublic && path !== '/admin/verificar') {
     const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+    const hasVerifiedFactor = (user.factors ?? []).some((f) => f.status === 'verified')
     const gate = mfaGate({
       currentLevel: aal?.currentLevel ?? null,
-      hasVerifiedFactor: (user.factors ?? []).some((f) => f.status === 'verified'),
-      mode: mfaMode(),
+      hasVerifiedFactor,
+      // Sólo hace falta saber el rol si aún no la tiene activada.
+      required: hasVerifiedFactor || (await loadMfaRequired(supabase, user.id)),
     })
     if (gate !== 'ok') {
       const url = request.nextUrl.clone()

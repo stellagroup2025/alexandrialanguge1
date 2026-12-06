@@ -65,7 +65,10 @@ FinishLessonDialog (cliente)
 URL lo pide, un panel encima: `?alumno=<id>`, `?panel=alumnos|cobros|ajustes|pendientes|contactos`. Los
 paneles son componentes de servidor (consultan Supabase directamente) envueltos en `PanelSheet`
 (cliente), que al cerrarse vuelve a la URL del calendario conservando vista y fecha (`v`, `d`).
-Los enlaces se construyen con `lib/admin/panel-href.ts` / `usePanelLinks()`.
+Los enlaces se construyen con `lib/admin/panel-href.ts` / `usePanelLinks()`. Con más de una persona
+dando clases, la cuenta maestra y la gerente filtran el calendario por profesor (`?prof=<id>`, se
+conserva al abrir paneles). El equipo se gestiona en Ajustes → Equipo; los profesores sólo ven
+Ajustes → Cuenta (ver «Equipo y roles» en `SECURITY.md`).
 
 ## Decisiones clave
 

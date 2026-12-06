@@ -42,6 +42,8 @@ const studentSchema = z.object({
   payerName: optionalText(160),
   payerPhone: phone,
   status: z.enum(['active', 'paused', 'archived']).default('active'),
+  /** Sólo cuenta maestra y gerencia (la base de datos lo vuelve a comprobar). */
+  teacherId: uuid.optional().nullable(),
   schedule: z
     .object({
       freq: z.enum(['weekly', 'biweekly', 'custom']),
@@ -86,6 +88,7 @@ export async function saveStudentAction(input: z.input<typeof studentSchema>): P
       private_notes: d.privateNotes,
       payer_name: d.payerName,
       payer_phone: payerPhone,
+      ...(ctx.seesAll && d.teacherId !== undefined ? { teacher_id: d.teacherId } : {}),
     }
 
     if (d.id) {

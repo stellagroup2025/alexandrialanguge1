@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { dayRangeUtc, addDays } from '@/lib/admin/dates'
-import { cents, duration, fail, isoDate, optionalText, optionalUrl, runAction, uuid } from './shared'
+import { cents, duration, fail, isoDate, managerOnly, optionalText, optionalUrl, runAction, uuid } from './shared'
 
 export async function saveSettingsAction(input: {
   teacherName: string
@@ -25,6 +25,8 @@ export async function saveSettingsAction(input: {
     lowPackageThreshold: z.number().int().min(0).max(50),
   })
   return runAction(schema, input, async (ctx, d) => {
+    const denied = managerOnly(ctx)
+    if (denied) return denied
     const { error } = await ctx.supabase
       .from('settings')
       .update({
@@ -48,6 +50,8 @@ export async function saveTemplateAction(input: { key: string; name: string; bod
     body: z.string().trim().min(1, 'El mensaje no puede estar vacío').max(2000),
   })
   return runAction(schema, input, async (ctx, d) => {
+    const denied = managerOnly(ctx)
+    if (denied) return denied
     const { error } = await ctx.supabase
       .from('message_templates')
       .upsert({ workspace_id: ctx.workspaceId, key: d.key, name: d.name, body: d.body }, { onConflict: 'workspace_id,key' })
@@ -72,6 +76,8 @@ export async function savePackageAction(input: {
     active: z.boolean(),
   })
   return runAction(schema, input, async (ctx, d) => {
+    const denied = managerOnly(ctx)
+    if (denied) return denied
     const row = {
       name: d.name,
       sessions: d.sessions,
@@ -96,6 +102,8 @@ export async function addTimeOffAction(input: { startsOn: string; endsOn: string
     })
     .refine((d) => d.endsOn >= d.startsOn, 'La fecha final debe ser igual o posterior a la inicial')
   return runAction(schema, input, async (ctx, d) => {
+    const denied = managerOnly(ctx)
+    if (denied) return denied
     const { error } = await ctx.supabase.from('time_off').insert({
       workspace_id: ctx.workspaceId,
       starts_on: d.startsOn,
@@ -129,6 +137,8 @@ export async function addTimeOffAction(input: { startsOn: string; endsOn: string
 
 export async function deleteTimeOffAction(input: { id: string }) {
   return runAction(z.object({ id: uuid }), input, async (ctx, d) => {
+    const denied = managerOnly(ctx)
+    if (denied) return denied
     const { error } = await ctx.supabase.from('time_off').delete().eq('id', d.id).eq('workspace_id', ctx.workspaceId)
     return error ? fail(error) : { ok: true }
   })

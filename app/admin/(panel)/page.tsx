@@ -15,6 +15,7 @@ import { SettingsPanel } from '@/components/admin/panels/settings-panel'
 import { StudentPanel } from '@/components/admin/panels/student-panel'
 import { StudentsPanel } from '@/components/admin/panels/students-panel'
 import { AttendanceSync } from '@/components/admin/video-settings'
+import { TeacherFilter } from '@/components/admin/teacher-filter'
 import { PROVIDER_LABEL } from '@/lib/integrations/config'
 import { cn } from '@/lib/utils'
 
@@ -38,14 +39,16 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const to = view === 'mes' ? addDays(startOfWeek(addDays(addMonths(startOfMonth(day), 1), -1)), 7) : addDays(from, 7)
 
   await ensureSeriesHorizon(ctx, to > addDays(today, 84) ? to : undefined)
+  const adminData = await loadAdminData(ctx)
+  // Filtro por profesor (sólo cuenta maestra y gerencia; si hay más de una persona dando clases).
+  const prof = adminData.teachers.some((t) => t.id === sp.prof) ? sp.prof! : null
   const range = localRangeUtc(from, to, tz)
   const nowIso = new Date().toISOString()
   const tomorrow = dayRangeUtc(addDays(today, 1), tz)
   const monthRange = localRangeUtc(startOfMonth(today), addMonths(startOfMonth(today), 1), tz)
 
-  const [adminData, lessons, timeOff, stale, balances, monthSum, tomorrowLessons, billingStudents, videoConns, newLeads] = await Promise.all([
-    loadAdminData(ctx),
-    loadLessons(ctx, range.from, range.to, { includeCancelled: true }),
+  const [lessons, timeOff, stale, balances, monthSum, tomorrowLessons, billingStudents, videoConns, newLeads] = await Promise.all([
+    loadLessons(ctx, range.from, range.to, { includeCancelled: true, teacherId: prof ?? undefined }),
     loadTimeOff(ctx, from, addDays(to, -1)),
     ctx.supabase
       .from('lessons')
@@ -90,7 +93,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     missingMonthly = Math.max(0, monthlyIds.length - (count ?? 0))
   }
 
-  const videoErrors = (videoConns.data ?? []).filter((c) => c.last_error)
+  // Reconectar es cosa de la gerencia (Ajustes); a los profesores no se les avisa.
+  const videoErrors = ctx.seesAll ? (videoConns.data ?? []).filter((c) => c.last_error) : []
   const meetConnected = (videoConns.data ?? []).some((c) => c.provider === 'google_meet' && !c.last_error)
 
   let panel: React.ReactNode = null
@@ -99,13 +103,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   else if (sp.panel === 'cobros') panel = <BillingPanel ctx={ctx} sp={sp} />
   else if (sp.panel === 'ajustes') panel = <SettingsPanel ctx={ctx} flash={{ video: sp.video, msg: sp.video_msg }} />
   else if (sp.panel === 'pendientes') panel = <PendingPanel ctx={ctx} />
-  else if (sp.panel === 'contactos') panel = <LeadsPanel ctx={ctx} sp={sp} />
+  else if (sp.panel === 'contactos' && ctx.seesAll) panel = <LeadsPanel ctx={ctx} sp={sp} />
 
   const newLeadsCount = newLeads.count ?? 0
 
   return (
     <AdminDataProvider value={adminData}>
       <div className='mb-3 flex gap-2 overflow-x-auto pb-1 -mx-1 px-1' aria-label='Avisos'>
+        {adminData.teachers.length > 1 && <TeacherFilter teachers={adminData.teachers} current={prof} />}
         {newLeadsCount > 0 && (
           <Chip href={panelHref(sp, 'contactos')} tone='info' icon={Inbox}>
             {newLeadsCount} contacto{newLeadsCount > 1 ? 's' : ''} nuevo{newLeadsCount > 1 ? 's' : ''} de la web

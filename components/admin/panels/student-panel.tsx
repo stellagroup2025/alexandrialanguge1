@@ -4,7 +4,7 @@ import { BILLING_MODE_LABEL, PAYMENT_METHOD_LABEL, STUDENT_STATUS_LABEL, WEEKDAY
 import { formatCents } from '@/lib/admin/money'
 import { addDays, formatDateNumeric, formatDateTime, formatDayLong, formatTime, todayIso, zonedParts } from '@/lib/admin/dates'
 import { lessonPaymentState, lessonStatusState } from '@/lib/admin/lesson-logic'
-import { loadLessons } from '@/lib/admin/queries'
+import { loadLessons, loadTeam } from '@/lib/admin/queries'
 import { uuidRegex } from '@/lib/admin/ids'
 import { LessonCard } from '@/components/admin/lesson-card'
 import { PanelSheet } from '@/components/admin/panel-sheet'
@@ -102,6 +102,10 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
     duracion: String(s.default_duration_min),
   }
 
+  // Cuenta maestra y gerencia ven de quién es el alumno.
+  const teacher = ctx.seesAll ? (await loadTeam(ctx)).find((m) => m.user_id === s.teacher_id) : undefined
+  const teacherLabel = ctx.seesAll ? (teacher ? teacher.display_name || teacher.email : 'Sin profesor asignado') : null
+
   return (
     <PanelSheet
       title={studentName(s)}
@@ -110,6 +114,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
           {s.level && <StatusPill tone='info'>{s.level}</StatusPill>}
           {s.status !== 'active' && <StatusPill tone='neutral'>{STUDENT_STATUS_LABEL[s.status]}</StatusPill>}
           {s.erased_at && <StatusPill tone='neutral'>Datos personales borrados</StatusPill>}
+          {teacherLabel && <StatusPill tone={teacher ? 'info' : 'warning'}>{teacherLabel}</StatusPill>}
           <span>{BILLING_MODE_LABEL[s.billing_mode]}</span>
           {s.billing_mode === 'monthly_fixed' && s.monthly_fee_cents ? <span>· {formatCents(s.monthly_fee_cents)}/mes</span> : null}
           <span>

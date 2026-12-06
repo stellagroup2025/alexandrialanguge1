@@ -1,0 +1,37 @@
+'use client'
+
+import { useRouter, useSearchParams } from 'next/navigation'
+import { UserRound } from 'lucide-react'
+import { calendarHref } from '@/lib/admin/panel-href'
+import type { TeacherOption } from '@/lib/admin/roles'
+import { cn } from '@/lib/utils'
+
+/** Cuenta maestra y gerencia: ver el calendario de todos o de un profesor. */
+export function TeacherFilter({ teachers, current }: { teachers: TeacherOption[]; current: string | null }) {
+  const router = useRouter()
+  const params = useSearchParams()
+
+  return (
+    <label
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium',
+        current ? 'bg-primary text-primary-foreground border-primary' : 'bg-white',
+      )}
+    >
+      <UserRound className='h-4 w-4' aria-hidden />
+      <span className='sr-only'>Profesor</span>
+      <select
+        value={current ?? ''}
+        onChange={(e) => router.push(calendarHref(params, { prof: e.target.value || null }), { scroll: false })}
+        className='bg-transparent outline-none'
+      >
+        <option value=''>Todos los profesores</option>
+        {teachers.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}

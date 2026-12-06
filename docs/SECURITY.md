@@ -5,19 +5,29 @@
 - Sólo email + contraseña (Supabase Auth). **Registro público desactivado** (`enable_signup = false`
   en `supabase/config.toml`; en producción hay que desactivarlo también en el panel de Supabase:
   Authentication → Sign In / Providers → "Allow new users to sign up" desactivado).
-- Las cuentas se crean con `scripts/create-admin.mjs` (clave de servicio, en local).
+- La cuenta maestra se creó con `scripts/create-admin.mjs` (o en Supabase → Authentication → Add
+  user + `bootstrap_workspace`). El resto del equipo: la cuenta maestra crea su acceso en Supabase
+  → Authentication → Users → Add user (contraseña provisional, «Auto confirm user») y después lo
+  añade en el panel, Ajustes → Equipo (`add_team_member`). Nadie más puede crear perfiles.
 - Contraseña mínima de 10 caracteres; cambio de contraseña con reautenticación
   (`secure_password_change`).
-- **Verificación en dos pasos obligatoria** (código de 6 cifras de una app como Google
-  Authenticator). La primera vez que la profesora entra, el panel le pide activarla con un QR
-  (`/admin/verificar`); después la pide en cada inicio de sesión.
+- **Verificación en dos pasos** (código de 6 cifras de una app como Google Authenticator).
+  **Obligatoria sólo para la cuenta maestra** (rol `owner` en `workspace_members`): la primera vez
+  que entra, el panel le pide activarla con un QR (`/admin/verificar`); después la pide en cada
+  inicio de sesión. Las profesoras (rol `admin`) entran con contraseña y pueden activarla en
+  Ajustes → Cuenta si quieren; una vez activada, se les exige igual que a la maestra.
+  - Decisión del responsable (diciembre de 2026): para las profesoras pesa más la facilidad de
+    uso. Riesgo aceptado: con la contraseña de una profesora sin verificación se ven todos los
+    datos de la academia, cobros incluidos. Contraseñas largas y distintas para cada una.
   - Se exige **en la base de datos**, no sólo en las pantallas: `private.is_member` (que usan
     todas las políticas RLS y todas las funciones de dinero) devuelve falso si la usuaria tiene
     un factor verificado y su sesión no es `aal2`. Con la contraseña robada y llamando
     directamente a la API de Supabase no se ve ningún alumno (probado en pgTAP y e2e).
-  - `ADMIN_MFA=opcional` sólo para desarrollo local. Sin la variable, es obligatoria.
-  - Límite: antes de que la profesora la active por primera vez, basta la contraseña. Hay que
-    activarla en el primer inicio de sesión (el panel no deja hacer otra cosa).
+  - `ADMIN_MFA=opcional` sólo para desarrollo local (nadie está obligado). Sin la variable, es
+    obligatoria para la cuenta maestra.
+  - Límite: antes de que la cuenta maestra la active por primera vez, basta la contraseña. Hay
+    que activarla en el primer inicio de sesión (el panel no deja hacer otra cosa).
+  - Las cuentas de profesoras nuevas deben tener rol `admin`, no `owner`.
   - **Móvil perdido**: no hay códigos de recuperación. Quien administra el despliegue la quita con
     `node scripts/reset-mfa.mjs <email>` (o Supabase → Authentication → Users → MFA) **después de
     confirmar por otra vía que lo pide ella**; al entrar se le pedirá activarla de nuevo.
@@ -25,6 +35,23 @@
   el código si la verificación está activada).
 - Tras iniciar sesión sólo se redirige a rutas internas de `/admin` (`safeNext`), evitando
   redirecciones abiertas.
+
+## Equipo y roles
+
+| Rol | Quién | Ve | Puede |
+| --- | --- | --- | --- |
+| `owner` (cuenta maestra) | Quien administra el sistema; no da clases | Todo | Todo, y además añadir perfiles, cambiar roles y quitar el acceso a cualquiera |
+| `manager` (gerente) | Da clases y lleva la academia | Todos los alumnos, clases, cobros, contactos de la web e historial | Ajustes de la academia (precios, bonos, plantillas, vacaciones, videollamadas); quitar y devolver el acceso a profesores |
+| `teacher` (profesor/a) | Da clases | Sólo sus alumnos (`students.teacher_id`) y lo que cuelga de ellos: clases, cobros, bonos, mensajes | Trabajar con sus alumnos; crear alumnos (quedan a su nombre) |
+
+- Lo decide la base de datos: `private.member_role`, `private.sees_all` y
+  `private.can_access_student` en todas las políticas RLS; `private.lock_student` (que usan todas
+  las funciones de dinero) comprueba el acceso al alumno. Probado en `supabase/tests/roles_test.sql`.
+- Quitar el acceso (`set_member_access`) no borra nada: `workspace_members.disabled_at` hace que
+  `is_member` sea falso y el panel muestre «Esta cuenta no tiene acceso al panel».
+- Nadie puede cambiar ni quitar el acceso a la cuenta maestra desde el panel, ni a sí mismo.
+- Lo técnico (Supabase, Vercel, variables de entorno, código) queda fuera del panel: sólo quien
+  administra el sistema.
 
 ## Autorización (tres capas)
 
@@ -41,7 +68,7 @@ usuario anónimo sin acceso.
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | App (navegador y servidor) | Públicas por diseño; la seguridad la da RLS |
 | `SUPABASE_SERVICE_ROLE_KEY` | `scripts/create-admin.mjs` y, **sólo si se usan Zoom/Meet**, el servidor (Vercel) | **Nunca** en el navegador, en Git ni con prefijo `NEXT_PUBLIC_`. En la app sólo la usa `lib/supabase/admin.ts` (`server-only`) |
 | `VIDEO_TOKEN_KEY` | Servidor | Cifra los tokens OAuth de Zoom/Google (AES-256-GCM) |
-| `ADMIN_MFA` | Servidor | **No ponerla en producción** (= obligatoria). `opcional` sólo en local |
+| `ADMIN_MFA` | Servidor | **No ponerla en producción** (= obligatoria para la cuenta maestra). `opcional` sólo en local |
 | `ZOOM_*`, `GOOGLE_*` | Servidor | Secretos de las apps OAuth de la profesora; el del webhook verifica la firma de Zoom |
 
 `.env*` está en `.gitignore` (salvo `.env.example`, sin secretos).

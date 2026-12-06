@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { redactForLog } from '@/lib/admin/errors'
-import { mfaGate, mfaMode, safeNext } from '@/lib/admin/mfa'
+import { loadMfaRequired, mfaGate, mfaMode, mfaRequired, safeNext } from '@/lib/admin/mfa'
 
 describe('registros del servidor sin datos personales', () => {
   it('quita emails y teléfonos', () => {
@@ -35,12 +35,25 @@ describe('verificación en dos pasos', () => {
     expect(mfaMode({ ADMIN_MFA: 'no' })).toBe('obligatoria')
     expect(mfaMode({ ADMIN_MFA: 'opcional' })).toBe('opcional')
   })
+  it('sólo es obligatoria para la cuenta maestra', () => {
+    expect(mfaRequired({ mode: 'obligatoria', isOwner: true })).toBe(true)
+    expect(mfaRequired({ mode: 'obligatoria', isOwner: false })).toBe(false)
+    expect(mfaRequired({ mode: 'opcional', isOwner: true })).toBe(false)
+  })
+  it('si no se puede comprobar el rol, se exige', async () => {
+    const fake = (result: { data: unknown[] | null; error: unknown }) =>
+      ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ limit: async () => result }) }) }) }) }) as never
+    expect(await loadMfaRequired(fake({ data: [{ role: 'owner' }], error: null }), 'u', 'obligatoria')).toBe(true)
+    expect(await loadMfaRequired(fake({ data: [], error: null }), 'u', 'obligatoria')).toBe(false)
+    expect(await loadMfaRequired(fake({ data: null, error: { message: 'caída' } }), 'u', 'obligatoria')).toBe(true)
+    expect(await loadMfaRequired(fake({ data: [{ role: 'owner' }], error: null }), 'u', 'opcional')).toBe(false)
+  })
   it('decide la pantalla', () => {
-    expect(mfaGate({ currentLevel: 'aal1', hasVerifiedFactor: true, mode: 'opcional' })).toBe('verificar')
-    expect(mfaGate({ currentLevel: 'aal2', hasVerifiedFactor: true, mode: 'obligatoria' })).toBe('ok')
-    expect(mfaGate({ currentLevel: 'aal1', hasVerifiedFactor: false, mode: 'obligatoria' })).toBe('activar')
-    expect(mfaGate({ currentLevel: 'aal1', hasVerifiedFactor: false, mode: 'opcional' })).toBe('ok')
-    expect(mfaGate({ currentLevel: null, hasVerifiedFactor: true, mode: 'opcional' })).toBe('verificar')
+    expect(mfaGate({ currentLevel: 'aal1', hasVerifiedFactor: true, required: false })).toBe('verificar')
+    expect(mfaGate({ currentLevel: 'aal2', hasVerifiedFactor: true, required: true })).toBe('ok')
+    expect(mfaGate({ currentLevel: 'aal1', hasVerifiedFactor: false, required: true })).toBe('activar')
+    expect(mfaGate({ currentLevel: 'aal1', hasVerifiedFactor: false, required: false })).toBe('ok')
+    expect(mfaGate({ currentLevel: null, hasVerifiedFactor: true, required: false })).toBe('verificar')
   })
   it('sólo redirige dentro del panel', () => {
     expect(safeNext('/admin?panel=cobros')).toBe('/admin?panel=cobros')

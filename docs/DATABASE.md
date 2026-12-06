@@ -14,7 +14,7 @@ Tipos TypeScript generados en `lib/supabase/database.types.ts` (`npm run db:type
 
 | Tabla | Qué guarda |
 | --- | --- |
-| `workspaces`, `workspace_members` | Espacio de trabajo (la academia) y quién tiene acceso (`owner`/`admin`) |
+| `workspaces`, `workspace_members` | Espacio de trabajo (la academia) y su equipo: `owner` (cuenta maestra), `manager` (gerente), `teacher` (profesor/a); `display_name`, `disabled_at` (acceso quitado). `admin` es un valor antiguo que ya no se usa |
 | `settings` | Nombre de la profesora y del negocio, precio y duración por defecto, prefijo telefónico, enlace de videollamada, umbral de bono bajo, zona horaria (en `workspaces`) |
 | `students` | Alumnos: contacto (teléfono E.164), nivel, modo de cobro, precio, mensualidad, método preferido, pagador, estado (activo/pausa/archivado) |
 | `recurrence_rules` | Horarios fijos: días ISO, hora local, zona, frecuencia (semanal, quincenal, cada N semanas), inicio, fin, `generated_until` |
@@ -56,7 +56,11 @@ Vistas (`security_invoker`, respetan RLS): `charge_balances`, `payment_balances`
 ## Funciones (RPC)
 
 La pertenencia (`private.is_member`) exige además la verificación en dos pasos (`aal2`) a
-quien la tenga activada (`private.mfa_satisfied`). Todas comprueban pertenencia, bloquean al
+quien la tenga activada (`private.mfa_satisfied`) y que no le hayan quitado el acceso. Cada alumno
+tiene un profesor (`students.teacher_id`): los profesores sólo ven a sus alumnos y lo que cuelga
+de ellos (`private.can_access_student`); cuenta maestra y gerente ven todo (`private.sees_all`).
+Equipo: `team_members`, `add_team_member` y `update_team_member` (sólo cuenta maestra),
+`set_member_access` (cuenta maestra; la gerente, sólo a profesores). Todas comprueban pertenencia, bloquean al
 alumno y registran auditoría. Las que aceptan
 `p_idempotency_key` devuelven la misma respuesta si se repite la llamada.
 
@@ -84,9 +88,10 @@ alumno y registran auditoría. Las que aceptan
 
 ## Datos de desarrollo
 
-`supabase/seed.sql` crea **datos ficticios** sólo para local: dos usuarias de prueba
-(`profe@academia.test`, `otra@academia.test`, para probar el aislamiento), alumnos inventados,
-horarios y un bono. No hay datos personales reales.
+`supabase/seed.sql` crea **datos ficticios** sólo para local: la cuenta maestra
+`profe@academia.test`, una gerente (`gerente@academia.test`, con Ana y Luis), un profesor
+(`profesor@academia.test`, con Marta), otra academia (`otra@academia.test`, para probar el
+aislamiento), alumnos inventados, horarios y un bono. No hay datos personales reales.
 
 ## Pruebas
 

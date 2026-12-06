@@ -6,11 +6,10 @@ import { ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { createBrowserSupabase } from '@/lib/supabase/client'
-import type { MfaMode } from '@/lib/admin/mfa'
 import { StatusPill } from './ui'
 
 /** Estado de la verificación en dos pasos en Ajustes → Cuenta. */
-export function MfaSettings({ factorId, mode }: { factorId: string | null; mode: MfaMode }) {
+export function MfaSettings({ factorId, required }: { factorId: string | null; required: boolean }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
 
@@ -30,16 +29,16 @@ export function MfaSettings({ factorId, mode }: { factorId: string | null; mode:
       <ShieldCheck className='h-4 w-4' aria-hidden />
       <span>Verificación en dos pasos</span>
       {factorId ? (
-        <StatusPill tone='success'>{mode === 'obligatoria' ? 'Activada (obligatoria)' : 'Activada'}</StatusPill>
+        <StatusPill tone='success'>{required ? 'Activada (obligatoria)' : 'Activada'}</StatusPill>
       ) : (
-        <StatusPill tone='warning'>Desactivada</StatusPill>
+        <StatusPill tone={required ? 'warning' : 'neutral'}>Desactivada</StatusPill>
       )}
       {!factorId && (
         <Button asChild size='sm' className='h-9 rounded-full'>
           <a href={`/admin/verificar?alta=1&next=${encodeURIComponent('/admin?panel=ajustes')}`}>Activar</a>
         </Button>
       )}
-      {factorId && mode === 'opcional' && (
+      {factorId && !required && (
         <Button variant='outline' size='sm' className='h-9 rounded-full' disabled={busy} onClick={disable}>
           Desactivar
         </Button>

@@ -3,11 +3,16 @@
 import { createContext, useContext } from 'react'
 import type { Template } from './whatsapp-dialog'
 import type { StudentOption } from './lesson-form-dialog'
+import type { Role, TeacherOption } from '@/lib/admin/roles'
 
 export type AdminData = {
   timezone: string
   templates: Template[]
   students: StudentOption[]
+  role: Role
+  userId: string
+  /** Gerente y profesores con acceso (vacío para los profesores). */
+  teachers: TeacherOption[]
   defaults: { priceCents: number; durationMin: number; meetingUrl: string | null }
 }
 

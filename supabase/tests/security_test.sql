@@ -34,7 +34,7 @@ select throws_ok(
 -- 2. Con el segundo paso (aal2): todo normal ------------------------------------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}', true);
 select ok((select count(*)::int from public.students) >= 3, 'con el segundo paso ve sus alumnos');
-select is((select count(*)::int from public.workspace_members), 1, 've su academia');
+select is((select count(*)::int from public.workspace_members), 3, 've su academia y su equipo');
 
 -- 3. Otra usuaria sin factor: con contraseña basta (hasta que active el suyo) ---
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}', true);
