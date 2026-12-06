@@ -3,7 +3,7 @@
 import type React from 'react'
 import { motion } from 'framer-motion'
 import { usePathname } from 'next/navigation'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 interface PageTransitionProps {
   children: React.ReactNode
@@ -12,8 +12,14 @@ interface PageTransitionProps {
 export default function PageTransition({ children }: PageTransitionProps) {
   const pathname = usePathname()
 
-  // Reset scroll when pathname changes
+  // Al cambiar de página, arriba. En la primera carga no: si ya se ha empezado
+  // a bajar, la página saltaría arriba sola.
+  const first = useRef(true)
   useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
     window.scrollTo(0, 0)
   }, [pathname])
 

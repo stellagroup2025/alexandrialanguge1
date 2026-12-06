@@ -93,15 +93,18 @@ export default function Header({ currentPage }: HeaderProps) {
       {/* Mobile Menu Overlay */}
       {isMobileMenuOpen && (
         <div
-          className='fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden'
+          className='fixed inset-0 bg-black bg-opacity-50 z-[55] md:hidden'
           onClick={closeMobileMenu}
         />
       )}
 
       {/* Mobile Menu Drawer */}
       <div
-        className={`fixed top-0 right-0 h-full w-80 bg-white shadow-xl transform transition-transform duration-300 ease-in-out z-40 md:hidden ${
-          isMobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
+        // Cerrado: además de fuera de pantalla, invisible (en iPhone un fijo
+        // escondido con transform puede alargar la página).
+        aria-hidden={!isMobileMenuOpen}
+        className={`fixed top-0 right-0 h-[100dvh] w-80 bg-white shadow-xl transform transition-[transform,visibility] duration-300 ease-in-out z-[60] md:hidden ${
+          isMobileMenuOpen ? 'translate-x-0 visible' : 'translate-x-full invisible'
         }`}
       >
         <div className='flex flex-col h-full'>

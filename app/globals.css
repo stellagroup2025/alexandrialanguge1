@@ -92,12 +92,16 @@ body {
 
   html {
     @apply bg-background text-foreground;
+    /* Nada se sale por los lados ni hay rebote que enseñe blanco tras el footer. */
+    overflow-x: clip;
+    overscroll-behavior-y: none;
     /* ❌ Scrollbars ocultos eliminados porque rompen sticky en móviles */
     /* @apply h-full; eliminado */
   }
 
   body {
     @apply min-h-screen;
+    overflow-x: clip;
     /* ❌ h-full eliminado */
   }
 }
