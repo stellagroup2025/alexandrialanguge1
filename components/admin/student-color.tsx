@@ -1,20 +1,25 @@
 import { cn } from '@/lib/utils'
 import { studentColor, type StudentColor } from '@/lib/admin/student-colors'
 
-/** Clases de cada color: bloque del calendario (fondo, borde, texto) y punto. */
+/**
+ * Clases de cada color: bloque del calendario (fondo, borde, texto) y punto.
+ * Colores sólidos que se distinguen por tono y también por claridad (unos
+ * oscuros con texto blanco, otros vivos con texto oscuro): en pastel, el azul,
+ * el celeste, el añil y el violeta se confundían.
+ */
 export const STUDENT_COLOR_CLASS: Record<StudentColor, { block: string; dot: string }> = {
-  blue: { block: 'bg-blue-100 border-blue-200 text-blue-950', dot: 'bg-blue-500' },
-  sky: { block: 'bg-sky-100 border-sky-200 text-sky-950', dot: 'bg-sky-500' },
-  cyan: { block: 'bg-cyan-100 border-cyan-200 text-cyan-950', dot: 'bg-cyan-500' },
-  teal: { block: 'bg-teal-100 border-teal-200 text-teal-950', dot: 'bg-teal-500' },
-  lime: { block: 'bg-lime-100 border-lime-200 text-lime-950', dot: 'bg-lime-500' },
-  yellow: { block: 'bg-yellow-100 border-yellow-200 text-yellow-950', dot: 'bg-yellow-400' },
-  orange: { block: 'bg-orange-100 border-orange-200 text-orange-950', dot: 'bg-orange-500' },
-  pink: { block: 'bg-pink-100 border-pink-200 text-pink-950', dot: 'bg-pink-500' },
-  fuchsia: { block: 'bg-fuchsia-100 border-fuchsia-200 text-fuchsia-950', dot: 'bg-fuchsia-500' },
-  violet: { block: 'bg-violet-100 border-violet-200 text-violet-950', dot: 'bg-violet-500' },
-  indigo: { block: 'bg-indigo-100 border-indigo-200 text-indigo-950', dot: 'bg-indigo-500' },
-  stone: { block: 'bg-stone-200 border-stone-300 text-stone-900', dot: 'bg-stone-500' },
+  blue: { block: 'bg-blue-600 border-blue-700 text-white', dot: 'bg-blue-600' },
+  sky: { block: 'bg-sky-300 border-sky-400 text-sky-950', dot: 'bg-sky-300' },
+  cyan: { block: 'bg-cyan-500 border-cyan-600 text-cyan-950', dot: 'bg-cyan-500' },
+  teal: { block: 'bg-teal-800 border-teal-900 text-white', dot: 'bg-teal-800' },
+  lime: { block: 'bg-lime-400 border-lime-500 text-lime-950', dot: 'bg-lime-400' },
+  yellow: { block: 'bg-yellow-300 border-yellow-400 text-yellow-950', dot: 'bg-yellow-300' },
+  orange: { block: 'bg-orange-400 border-orange-500 text-orange-950', dot: 'bg-orange-400' },
+  pink: { block: 'bg-pink-300 border-pink-400 text-pink-950', dot: 'bg-pink-300' },
+  fuchsia: { block: 'bg-fuchsia-500 border-fuchsia-600 text-fuchsia-950', dot: 'bg-fuchsia-500' },
+  violet: { block: 'bg-violet-600 border-violet-700 text-white', dot: 'bg-violet-600' },
+  indigo: { block: 'bg-indigo-950 border-indigo-950 text-white', dot: 'bg-indigo-950' },
+  stone: { block: 'bg-stone-500 border-stone-600 text-white', dot: 'bg-stone-500' },
 }
 
 /** Clases del bloque de un alumno en el calendario. */

@@ -67,20 +67,20 @@ begin
   values (v_ws, 'Bono 10 clases', 10, 18000, 120), (v_ws, 'Bono 5 clases', 5, 9500, 60);
 
   insert into public.students (workspace_id, first_name, last_name, phone, email, level, goals,
-    default_price_cents, default_duration_min, billing_mode, preferred_payment_method, meeting_url, teacher_id)
+    default_price_cents, default_duration_min, billing_mode, preferred_payment_method, meeting_url, teacher_id, color)
   values (v_ws, 'Ana', 'Ejemplo', '+34600000001', 'ana@example.test', 'B1', 'Preparar el First (B2)',
-    2000, 60, 'per_lesson', 'bizum', 'https://meet.example.test/ana', v_manager)
+    2000, 60, 'per_lesson', 'bizum', 'https://meet.example.test/ana', v_manager, 'blue')
   returning id into v_ana;
 
   insert into public.students (workspace_id, first_name, last_name, phone, level, goals,
-    default_price_cents, default_duration_min, billing_mode, monthly_fee_cents, preferred_payment_method, payer_name, payer_phone, teacher_id)
+    default_price_cents, default_duration_min, billing_mode, monthly_fee_cents, preferred_payment_method, payer_name, payer_phone, teacher_id, color)
   values (v_ws, 'Luis', 'Prueba', '+34600000002', 'A2', 'Refuerzo escolar',
-    1500, 45, 'monthly_fixed', 12000, 'transfer', 'Responsable de Luis', '+34600000012', v_manager)
+    1500, 45, 'monthly_fixed', 12000, 'transfer', 'Responsable de Luis', '+34600000012', v_manager, 'orange')
   returning id into v_luis;
 
   insert into public.students (workspace_id, first_name, last_name, phone, level,
-    default_price_cents, default_duration_min, billing_mode, preferred_payment_method, teacher_id)
-  values (v_ws, 'Marta', 'Demo', '+34600000003', 'C1', 1800, 60, 'package', 'cash', v_teacher)
+    default_price_cents, default_duration_min, billing_mode, preferred_payment_method, teacher_id, color)
+  values (v_ws, 'Marta', 'Demo', '+34600000003', 'C1', 1800, 60, 'package', 'cash', v_teacher, 'lime')
   returning id into v_marta;
 
   -- Alumno del otro workspace (no debe verse nunca desde el primero).
