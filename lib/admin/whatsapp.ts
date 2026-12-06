@@ -18,6 +18,21 @@ export function whatsappLink(phoneE164: string, text: string) {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
 }
 
+/**
+ * En el ordenador, wa.me pasa por una pantalla previa de WhatsApp. Estos enlaces
+ * oficiales la evitan: WhatsApp Web con el chat abierto, o la app de escritorio.
+ * Sólo abren el chat con el texto escrito; el envío lo hace la persona.
+ */
+export function whatsappWebLink(phoneE164: string, text: string) {
+  const digits = phoneE164.replace(/\D/g, '')
+  return `https://web.whatsapp.com/send?phone=${digits}&text=${encodeURIComponent(text)}`
+}
+
+export function whatsappDesktopLink(phoneE164: string, text: string) {
+  const digits = phoneE164.replace(/\D/g, '')
+  return `whatsapp://send?phone=${digits}&text=${encodeURIComponent(text)}`
+}
+
 export type TemplateVars = Partial<
   Record<'nombre' | 'fecha' | 'hora' | 'duracion' | 'importe' | 'saldo' | 'detalle' | 'enlace' | 'sesiones' | 'clases', string>
 >

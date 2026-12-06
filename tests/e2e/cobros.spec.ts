@@ -5,6 +5,10 @@ import { login } from './helpers'
 test('cobros: cambiar cómo paga un alumno desde la lista, sin abrir su ficha', async ({ page }) => {
   await login(page, '/admin?panel=cobros', /panel=cobros$/)
   const cobros = page.getByRole('dialog', { name: 'Cobros' })
+  // Plegado por defecto: se abre al tocarlo.
+  const luisRow = cobros.getByRole('listitem', { name: 'Cómo paga Luis Prueba' })
+  await expect(luisRow).toBeHidden()
+  await cobros.getByText('Cómo paga cada alumno').click()
   const luis = cobros.getByRole('listitem', { name: 'Cómo paga Luis Prueba' })
   await expect(luis.getByLabel('Mensualidad', { exact: true })).toHaveValue('120')
 
@@ -20,6 +24,7 @@ test('cobros: cambiar cómo paga un alumno desde la lista, sin abrir su ficha', 
 
   // Al volver a abrir Cobros sigue como se guardó la última vez.
   await page.reload()
+  await page.getByRole('dialog', { name: 'Cobros' }).getByText('Cómo paga cada alumno').click()
   const again = page.getByRole('dialog', { name: 'Cobros' }).getByRole('listitem', { name: 'Cómo paga Luis Prueba' })
   await expect(again.getByLabel('Modalidad')).toHaveValue('per_lesson')
   await expect(again.getByLabel('Paga por')).toHaveValue('cash')

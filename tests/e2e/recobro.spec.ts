@@ -4,7 +4,7 @@ import { login } from './helpers'
 // Requiere el seed recién cargado: Ana tiene clases de 18:00 sin finalizar (20 €).
 test('recobro: quien debe sale en Cobros y se le reclama con el detalle de lo pendiente', async ({ page, context }) => {
   // WhatsApp no se abre de verdad en la prueba.
-  await context.route('https://wa.me/**', (r) => r.fulfill({ body: 'wa.me' }))
+  await context.route('https://web.whatsapp.com/**', (r) => r.fulfill({ body: 'WhatsApp Web' }))
 
   await login(page, '/admin?panel=pendientes', /panel=pendientes$/)
   const pending = page.getByRole('dialog', { name: 'Clases sin finalizar' })
@@ -26,7 +26,7 @@ test('recobro: quien debe sale en Cobros y se le reclama con el detalle de lo pe
     /^Hola Ana! Te recuerdo que tienes pendiente 20,00\s€:\n· Clase \d\d\/\d\d\/\d{4} 18:00: 20,00\s€\nPuedes pagarlo/,
   )
   const popup = context.waitForEvent('page')
-  await run.getByRole('link', { name: /Abrir WhatsApp/ }).click()
+  await run.getByRole('link', { name: 'Abrir en WhatsApp Web' }).click()
   await (await popup).close()
   await run.getByRole('button', { name: 'Ya lo he enviado' }).click()
   await expect(run.getByRole('button', { name: 'Enviado' })).toBeDisabled()

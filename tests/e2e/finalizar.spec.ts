@@ -20,7 +20,9 @@ test('desde el calendario: tocar la clase, finalizar con Bizum y verla cobrada',
   const confirm = page.getByRole('dialog', { name: 'Mensaje a Ana' })
   await expect(confirm.getByText(/Clase finalizada y 20,00\s€ cobrados\. ¿Le mandas la confirmación\?/)).toBeVisible()
   await expect(confirm.getByLabel('Mensaje (puedes editarlo)')).toHaveValue(/He recibido tu pago de 20,00\s€/)
-  await expect(confirm.getByRole('link', { name: /Abrir WhatsApp/ })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
+  // En el ordenador abre WhatsApp Web directo, con el teléfono y el texto.
+  await expect(confirm.getByRole('link', { name: 'Abrir en WhatsApp Web' })).toHaveAttribute('href', /^https:\/\/web\.whatsapp\.com\/send\?phone=\d+&text=Hola%20Ana!/)
+  await expect(confirm.getByRole('link', { name: 'Abrir en la app de WhatsApp del ordenador' })).toHaveAttribute('href', /^whatsapp:\/\/send\?phone=\d+&text=/)
   await confirm.getByRole('button', { name: 'Close' }).or(confirm.getByRole('button', { name: 'Cerrar' })).first().click()
   await expect(confirm).toBeHidden()
 

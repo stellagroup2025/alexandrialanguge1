@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Download } from 'lucide-react'
+import { ChevronDown, Download } from 'lucide-react'
 import type { AdminContext } from '@/lib/admin/context'
 import { PAYMENT_METHOD_LABEL, studentName, type PaymentMethod } from '@/lib/admin/labels'
 import { formatCents } from '@/lib/admin/money'
@@ -182,12 +182,21 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
       </Section>
 
       {billingRows.length > 0 && (
-        <Section title='Cómo paga cada alumno' className='mt-2'>
-          <p className='mb-2 text-xs text-muted-foreground'>
-            Se guarda al cambiarlo. Al finalizar una clase ya viene marcada la opción que corresponde a cada alumno.
-          </p>
-          <BillingSetup rows={billingRows} />
-        </Section>
+        <details className='group mt-6 rounded-xl border bg-white'>
+          <summary className='flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden'>
+            <span className='text-base font-semibold'>Cómo paga cada alumno</span>
+            <span className='flex items-center gap-1 text-sm text-muted-foreground'>
+              {billingRows.length} {billingRows.length === 1 ? 'alumno' : 'alumnos'}
+              <ChevronDown className='h-4 w-4 transition-transform group-open:rotate-180' aria-hidden />
+            </span>
+          </summary>
+          <div className='border-t px-3 pb-3 pt-2'>
+            <p className='mb-2 px-1 text-xs text-muted-foreground'>
+              Se guarda al cambiarlo. Al finalizar una clase ya viene marcada la opción que corresponde a cada alumno.
+            </p>
+            <BillingSetup rows={billingRows} />
+          </div>
+        </details>
       )}
 
       <Section title='Cobrado por método' className='mt-2'>
