@@ -11,7 +11,12 @@ test('efectivo: resumen mensual para quien recoge el efectivo', async ({ page, c
   await form.getByLabel('Quién lo recoge').fill('Rosa Prueba')
   await form.getByLabel('Teléfono (WhatsApp)').fill('600 000 000')
   await form.getByRole('button', { name: 'Guardar' }).click()
-  await expect(page.getByText('Guardado.')).toBeVisible()
+  // Tras guardar se ve el dato guardado, con Editar.
+  const saved = page.getByRole('dialog', { name: 'Ajustes' }).getByRole('group', { name: 'Quién recoge el efectivo' })
+  await expect(saved.getByRole('status')).toHaveText(/Guardado/)
+  await expect(saved.getByText('Rosa Prueba')).toBeVisible()
+  await expect(saved.getByText('WhatsApp +34 600 00 00 00')).toBeVisible()
+  await expect(saved.getByRole('button', { name: 'Editar' })).toBeVisible()
 
   // 2. Ana pasa a pagar en efectivo y deja una clase pendiente de cobro.
   await page.goto('/admin?panel=cobros')
