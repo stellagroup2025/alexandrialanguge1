@@ -42,3 +42,21 @@ test('tocar un hueco libre abre una clase nueva con esa fecha y hora', async ({ 
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel('Hora')).toHaveValue('11:00')
 })
+
+test('filtrar el calendario por alumnos: sólo sus clases, también en la vista de mes', async ({ page }) => {
+  await login(page, '/admin?v=mes', /\/admin\?v=mes$/)
+  await expect(page.getByText(/^\d\d:\d\d Luis$/).first()).toBeVisible()
+  await page.getByRole('button', { name: /^Filtrar por alumno/ }).click()
+  await page.getByRole('checkbox', { name: 'Ana Ejemplo' }).check()
+  await expect(page).toHaveURL(/al=[0-9a-f-]{36}/)
+  await expect(page.getByRole('button', { name: 'Filtrar por alumno: Ana Ejemplo' })).toBeVisible()
+  await expect(page.getByText(/^\d\d:\d\d Ana$/).first()).toBeVisible()
+  await expect(page.getByText(/^\d\d:\d\d Luis$/)).toHaveCount(0)
+
+  await page.getByRole('checkbox', { name: 'Luis Prueba' }).check()
+  await expect(page.getByRole('button', { name: 'Filtrar por alumno: 2 alumnos' })).toBeVisible()
+  await expect(page.getByText(/^\d\d:\d\d Luis$/).first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Ver todos los alumnos' }).click()
+  await expect(page.getByRole('button', { name: 'Filtrar por alumno: Todos los alumnos' })).toBeVisible()
+})
