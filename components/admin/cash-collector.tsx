@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Check, ExternalLink, Loader2, MessageCircle, Wallet } from 'lucide-react'
+import Link from 'next/link'
+import { Check, ExternalLink, Loader2, MessageCircle, Pencil, Trash2, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -9,20 +10,93 @@ import { markCashSummarySentAction, saveCashCollectorAction } from '@/app/admin/
 import { formatCents } from '@/lib/admin/money'
 import { whatsappDesktopLink, whatsappLink, whatsappWebLink } from '@/lib/admin/whatsapp'
 import { Field, Notice, Sheet } from './ui'
+import { usePanelLinks } from './panel-sheet'
 import { useServerAction } from './use-server-action'
 
-/** Ajustes → quién recoge el efectivo. */
+/** «+34628994282» → «+34 628 99 42 82» (sólo para mostrarlo). */
+function formatPhone(e164: string) {
+  const m = /^\+34(\d{3})(\d{2})(\d{2})(\d{2})$/.exec(e164)
+  return m ? `+34 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : e164
+}
+
+/** Ajustes → quién recoge el efectivo: se ve lo guardado y se edita aparte. */
 export function CashCollectorForm({ name, phone }: { name: string | null; phone: string | null }) {
   const { run, pending } = useServerAction()
+  const links = usePanelLinks()
+  const saved = name && phone ? { name, phone } : null
+  const [editing, setEditing] = useState(!saved)
+  const [justSaved, setJustSaved] = useState(false)
   const [n, setN] = useState(name ?? '')
   const [p, setP] = useState(phone ?? '')
+
+  if (saved && !editing) {
+    return (
+      <div className='rounded-xl border bg-white p-4 space-y-3' aria-label='Quién recoge el efectivo' role='group'>
+        <div className='flex flex-wrap items-start justify-between gap-3'>
+          <div className='flex min-w-0 items-center gap-3'>
+            <span className='flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700'>
+              <Wallet className='h-5 w-5' aria-hidden />
+            </span>
+            <div className='min-w-0'>
+              <p className='font-semibold truncate'>{saved.name}</p>
+              <p className='text-sm text-muted-foreground tabular'>WhatsApp {formatPhone(saved.phone)}</p>
+            </div>
+          </div>
+          <span role='status' className='inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700'>
+            <Check className='h-3.5 w-3.5' aria-hidden /> {justSaved ? 'Guardado' : 'Activo'}
+          </span>
+        </div>
+        <p className='text-sm text-muted-foreground'>
+          Cada fin de mes te avisaremos en el calendario para mandarle el resumen del efectivo. También puedes enviarlo ya desde{' '}
+          <Link href={links.panel('cobros', { efectivo: '1' })} scroll={false} className='font-medium text-primary underline'>
+            Cobros
+          </Link>
+          .
+        </p>
+        <div className='flex flex-wrap gap-2'>
+          <Button
+            variant='outline'
+            className='h-10 rounded-full'
+            onClick={() => {
+              setN(saved.name)
+              setP(formatPhone(saved.phone))
+              setEditing(true)
+            }}
+          >
+            <Pencil aria-hidden /> Editar
+          </Button>
+          <Button
+            variant='ghost'
+            className='h-10 rounded-full text-red-700 hover:text-red-800'
+            disabled={pending}
+            onClick={async () => {
+              if (!window.confirm(`¿Quitar a ${saved.name}? Dejarás de recibir el aviso de fin de mes.`)) return
+              const r = await run(() => saveCashCollectorAction({ name: '', phone: '' }), { success: 'Quitado.' })
+              if (r?.ok) {
+                setN('')
+                setP('')
+                setEditing(true)
+              }
+            }}
+          >
+            <Trash2 aria-hidden /> Quitar
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <form
       aria-label='Quién recoge el efectivo'
       className='rounded-xl border bg-white p-4 space-y-3'
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
-        run(() => saveCashCollectorAction({ name: n, phone: p }), { success: 'Guardado.' })
+        const r = await run(() => saveCashCollectorAction({ name: n, phone: p }), { success: 'Guardado.' })
+        if (r?.ok) {
+          setJustSaved(true)
+          setEditing(false)
+        }
       }}
     >
       <p className='text-sm text-muted-foreground'>
@@ -31,15 +105,22 @@ export function CashCollectorForm({ name, phone }: { name: string | null; phone:
       </p>
       <div className='grid gap-3 sm:grid-cols-2'>
         <Field label='Quién lo recoge' htmlFor='cash-name'>
-          <Input id='cash-name' value={n} onChange={(e) => setN(e.target.value)} maxLength={80} className='h-11' />
+          <Input id='cash-name' value={n} onChange={(e) => setN(e.target.value)} maxLength={80} className='h-11' required />
         </Field>
         <Field label='Teléfono (WhatsApp)' htmlFor='cash-phone'>
-          <Input id='cash-phone' type='tel' value={p} onChange={(e) => setP(e.target.value)} maxLength={30} className='h-11' />
+          <Input id='cash-phone' type='tel' value={p} onChange={(e) => setP(e.target.value)} maxLength={30} className='h-11' required />
         </Field>
       </div>
-      <Button type='submit' className='h-11 rounded-full' disabled={pending}>
-        {pending && <Loader2 className='animate-spin' aria-hidden />} Guardar
-      </Button>
+      <div className='flex flex-wrap gap-2'>
+        <Button type='submit' className='h-11 rounded-full' disabled={pending}>
+          {pending ? <Loader2 className='animate-spin' aria-hidden /> : <Check aria-hidden />} {saved ? 'Guardar cambios' : 'Guardar'}
+        </Button>
+        {saved && (
+          <Button type='button' variant='outline' className='h-11 rounded-full' disabled={pending} onClick={() => setEditing(false)}>
+            Cancelar
+          </Button>
+        )}
+      </div>
     </form>
   )
 }
