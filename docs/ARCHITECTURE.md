@@ -62,7 +62,7 @@ FinishLessonDialog (cliente)
 ## Una pantalla con paneles
 
 `app/admin/(panel)/page.tsx` siempre pinta el calendario (`components/admin/calendar.tsx`) y, si la
-URL lo pide, un panel encima: `?alumno=<id>`, `?panel=alumnos|cobros|ajustes|pendientes|contactos`. Los
+URL lo pide, un panel encima: `?alumno=<id>`, `?panel=alumnos|cobros|ajustes|pendientes|contactos|importar`. Los
 paneles son componentes de servidor (consultan Supabase directamente) envueltos en `PanelSheet`
 (cliente), que al cerrarse vuelve a la URL del calendario conservando vista y fecha (`v`, `d`).
 Los enlaces se construyen con `lib/admin/panel-href.ts` / `usePanelLinks()`. Con más de una persona

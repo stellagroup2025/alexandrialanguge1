@@ -21,6 +21,38 @@ recuperación), `middleware.ts` (refresco de sesión).
 automáticos y estados reales (`delivered`, `read`; ya existen en `message_status`). Requiere
 cuenta de Meta Business verificada, plantillas aprobadas y tiene coste por conversación.
 
+## Email con Gmail mediante enlaces (activa)
+
+El botón «Mensaje» (en la clase y en el alumno) tiene dos pestañas: WhatsApp y Email. Email usa
+las mismas plantillas, con el nombre de la plantilla como asunto, y abre **Gmail** en el navegador
+(`mail.google.com/mail/?view=cm…`) o la app de correo del dispositivo (`mailto:`) con el mensaje
+escrito. Lo envía la profesora desde su propio correo: el panel no envía correos, no guarda copia y
+no puede saber si se envió (`lib/admin/email.ts`). Enviar correos automáticos requeriría permisos
+especiales de Google o un servicio de correo (contratarlo requiere autorización).
+
+## Google Calendar: importar alumnos y clases (activa)
+
+Alumnos → «Importar de Google Calendar» (`?panel=importar`). La profesora exporta su calendario
+(Google Calendar → Configuración → Importar y exportar → Exportar, un `.zip`) y lo sube:
+
+- **El archivo se lee en el navegador** (`lib/admin/ics.ts`, sin librerías; el `.zip` se abre con
+  `DecompressionStream`). No se sube ni se guarda: al servidor sólo llega lo que se confirma.
+- **Agrupa por persona** según el título del evento («Clase con Ana López - inglés» → Ana López)
+  y propone como clases lo que se repite o aparece varias veces; lo demás queda aparte sin marcar
+  (`lib/admin/calendar-import.ts`). Antes de guardar se revisa el nombre o se elige un alumno que
+  ya existe; del evento se toma también el email del invitado y el enlace de Zoom/Meet.
+- **Sólo de hoy en adelante.** Las series semanales y quincenales pasan a horarios fijos desde la
+  próxima clase; las clases quitadas o movidas de la serie se respetan (dentro de las 12 semanas
+  que se generan). Lo pasado, los días enteros, lo cancelado y lo que se repite de otra forma
+  (cada mes…) no se importa y se dice cuántos hay.
+- **Se puede repetir sin duplicar**: reutiliza alumnos con el mismo nombre o email y no vuelve a
+  crear horarios ni clases que ya existen (`app/admin/actions/import.ts`, por tandas de 5).
+- Los alumnos nuevos pagan por clase al precio indicado y, si importa la gerente, quedan a su
+  nombre (la cuenta maestra elige profesor/a).
+
+Después, **manda el panel**: las clases se crean y mueven aquí. **Pendiente**: que el panel las
+copie en Google Calendar (API de Google Calendar con el mismo proyecto de Google que Meet).
+
 ## Videollamada: Zoom y Google Meet (preparada; falta conectar la cuenta de la profesora)
 
 Sin configurar, todo funciona como antes: enlace por alumno o por defecto en Ajustes, y el botón

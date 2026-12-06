@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Inbox } from 'lucide-react'
+import { CalendarArrowDown, Inbox } from 'lucide-react'
 import type { AdminContext } from '@/lib/admin/context'
 import { panelHref } from '@/lib/admin/panel-href'
 import { PanelSheet } from '@/components/admin/panel-sheet'
@@ -43,11 +43,16 @@ export async function StudentsPanel({ ctx, sp }: { ctx: AdminContext; sp: Record
     <PanelSheet
       title='Alumnos'
       description={
-        ctx.seesAll ? (
-          <Link href={panelHref(sp, 'contactos')} scroll={false} className='inline-flex items-center gap-1 text-sky-700 underline underline-offset-2'>
-            <Inbox className='h-4 w-4' aria-hidden /> Contactos de la web
+        <span className='flex flex-wrap gap-x-4 gap-y-1'>
+          {ctx.seesAll && (
+            <Link href={panelHref(sp, 'contactos')} scroll={false} className='inline-flex items-center gap-1 text-sky-700 underline underline-offset-2'>
+              <Inbox className='h-4 w-4' aria-hidden /> Contactos de la web
+            </Link>
+          )}
+          <Link href={panelHref(sp, 'importar')} scroll={false} className='inline-flex items-center gap-1 text-sky-700 underline underline-offset-2'>
+            <CalendarArrowDown className='h-4 w-4' aria-hidden /> Importar de Google Calendar
           </Link>
-        ) : undefined
+        </span>
       }
     >
       <StudentsList

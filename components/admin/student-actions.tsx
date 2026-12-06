@@ -63,7 +63,7 @@ export function StudentActions({
         <Euro aria-hidden /> Registrar pago
       </Button>
       <Button variant='outline' className='h-10 rounded-full' onClick={() => setDialog('wa')}>
-        <MessageCircle aria-hidden /> WhatsApp
+        <MessageCircle aria-hidden /> Mensaje
       </Button>
       {status !== 'archived' && <NewLessonButton studentId={student.id} label='Clase' />}
       <DropdownMenu>
@@ -121,7 +121,7 @@ export function StudentActions({
         <WhatsAppDialog
           open
           onOpenChange={close}
-          student={{ id: student.id, first_name: student.first_name, phone: student.phone }}
+          student={{ id: student.id, first_name: student.first_name, phone: student.phone, email: student.email }}
           templates={data.templates}
           vars={waVars}
           defaultTemplate={balanceCents > 0 ? 'payment_pending' : 'reminder'}

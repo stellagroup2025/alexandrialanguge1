@@ -270,9 +270,9 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
                 variant='outline'
                 className='h-10 rounded-full'
                 onClick={() => openWa(isDone ? (owes ? 'payment_pending' : 'payment_received') : 'reminder')}
-                aria-label={`WhatsApp a ${s.first_name}`}
+                aria-label={`Mensaje a ${s.first_name}`}
               >
-                <MessageCircle aria-hidden /> <span className='hidden sm:inline'>WhatsApp</span>
+                <MessageCircle aria-hidden /> <span className='hidden sm:inline'>Mensaje</span>
               </Button>
               {isOpen && meetingUrl && (
                 <Button size='sm' variant='outline' className='h-10 rounded-full' asChild>
