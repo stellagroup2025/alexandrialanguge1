@@ -47,7 +47,7 @@ export async function loadLessons(
   ctx: AdminContext,
   fromUtc: string,
   toUtc: string,
-  opts: { includeCancelled?: boolean; studentId?: string; teacherId?: string; limit?: number; ascending?: boolean } = {},
+  opts: { includeCancelled?: boolean; studentId?: string; studentIds?: string[]; teacherId?: string; limit?: number; ascending?: boolean } = {},
 ): Promise<LessonView[]> {
   const teacherStudents = opts.teacherId ? await studentIdsOf(ctx, opts.teacherId) : null
   if (teacherStudents && teacherStudents.length === 0) return []
@@ -60,6 +60,7 @@ export async function loadLessons(
     .order('starts_at', { ascending: opts.ascending ?? true })
   if (!opts.includeCancelled) q = q.neq('status', 'cancelled')
   if (opts.studentId) q = q.eq('student_id', opts.studentId)
+  if (opts.studentIds?.length) q = q.in('student_id', opts.studentIds)
   if (teacherStudents) q = q.in('student_id', teacherStudents)
   if (opts.limit) q = q.limit(opts.limit)
   const { data: lessons, error } = await q

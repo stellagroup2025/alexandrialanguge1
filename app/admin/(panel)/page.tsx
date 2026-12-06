@@ -17,6 +17,7 @@ import { StudentPanel } from '@/components/admin/panels/student-panel'
 import { StudentsPanel } from '@/components/admin/panels/students-panel'
 import { AttendanceSync } from '@/components/admin/video-settings'
 import { TeacherFilter } from '@/components/admin/teacher-filter'
+import { StudentFilter } from '@/components/admin/student-filter'
 import { PROVIDER_LABEL } from '@/lib/integrations/config'
 import { cn } from '@/lib/utils'
 
@@ -43,13 +44,16 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const adminData = await loadAdminData(ctx)
   // Filtro por profesor (sólo cuenta maestra y gerencia; si hay más de una persona dando clases).
   const prof = adminData.teachers.some((t) => t.id === sp.prof) ? sp.prof! : null
+  // Filtro por alumnos (?al=id,id): sólo los que esta persona puede ver.
+  const visibleIds = new Set(adminData.students.map((s) => s.id))
+  const al = [...new Set((sp.al ?? '').split(','))].filter((id) => visibleIds.has(id))
   const range = localRangeUtc(from, to, tz)
   const nowIso = new Date().toISOString()
   const tomorrow = dayRangeUtc(addDays(today, 1), tz)
   const monthRange = localRangeUtc(startOfMonth(today), addMonths(startOfMonth(today), 1), tz)
 
   const [lessons, timeOff, stale, balances, monthSum, tomorrowLessons, billingStudents, videoConns, newLeads] = await Promise.all([
-    loadLessons(ctx, range.from, range.to, { includeCancelled: true, teacherId: prof ?? undefined }),
+    loadLessons(ctx, range.from, range.to, { includeCancelled: true, teacherId: prof ?? undefined, studentIds: al }),
     loadTimeOff(ctx, from, addDays(to, -1)),
     ctx.supabase
       .from('lessons')
@@ -113,6 +117,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     <AdminDataProvider value={adminData}>
       <div className='mb-3 flex gap-2 overflow-x-auto pb-1 -mx-1 px-1' aria-label='Avisos'>
         {adminData.teachers.length > 1 && <TeacherFilter teachers={adminData.teachers} current={prof} />}
+        {adminData.students.length > 1 && <StudentFilter students={adminData.students} selected={al} />}
         {newLeadsCount > 0 && (
           <Chip href={panelHref(sp, 'contactos')} tone='info' icon={Inbox}>
             {newLeadsCount} contacto{newLeadsCount > 1 ? 's' : ''} nuevo{newLeadsCount > 1 ? 's' : ''} de la web

@@ -155,7 +155,7 @@ export function Calendar({
       <Toolbar view={view} day={day} today={today} onNew={() => setSlot({ date: day >= today ? day : today, time: '17:00' })} />
 
       {view === 'mes' ? (
-        <MonthGrid day={day} today={today} byDay={byDay} offOn={offOn} />
+        <MonthGrid day={day} today={today} byDay={byDay} offOn={offOn} tz={tz} />
       ) : view === 'dia' ? (
         <>
           <WeekStrip days={weekDays} day={day} today={today} byDay={byDay} view='dia' />
@@ -577,11 +577,13 @@ function MonthGrid({
   today,
   byDay,
   offOn,
+  tz,
 }: {
   day: string
   today: string
   byDay: Map<string, LessonView[]>
   offOn: (d: string) => TimeOff | undefined
+  tz: string
 }) {
   const links = usePanelLinks()
   const month = day.slice(0, 7)
@@ -615,10 +617,21 @@ function MonthGrid({
             >
               <span className='font-semibold'>{Number(d.slice(8))}</span>
               {ls.length > 0 && (
-                <p className='mt-1 tabular'>
-                  {ls.length} <span className='hidden sm:inline'>clase{ls.length > 1 ? 's' : ''}</span>
-                  {pending > 0 && <span className='block text-amber-800'>{pending} pend.</span>}
-                </p>
+                <>
+                  {/* Móvil: sólo el número. Ordenador: hora y alumno de cada clase. */}
+                  <p className='mt-1 tabular sm:hidden'>
+                    {ls.length}
+                    {pending > 0 && <span className='block text-amber-800'>{pending} pend.</span>}
+                  </p>
+                  <ul className='mt-1 hidden space-y-0.5 sm:block'>
+                    {ls.slice(0, 3).map((l) => (
+                      <li key={l.id} className={cn('truncate rounded px-1 tabular', blockLook(l).cls.includes('amber') ? 'bg-amber-50 text-amber-900' : l.status === 'completed' ? 'bg-emerald-50 text-emerald-900' : 'bg-primary/5')}>
+                        {formatTime(l.starts_at, tz)} {l.student.first_name}
+                      </li>
+                    ))}
+                    {ls.length > 3 && <li className='px-1 text-muted-foreground'>+{ls.length - 3} más</li>}
+                  </ul>
+                </>
               )}
             </Link>
           )
