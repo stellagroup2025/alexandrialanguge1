@@ -11,6 +11,8 @@ export const settings: Record<string, string> = {
   'Plantillas de WhatsApp': 'WhatsApp templates',
   Equipo: 'Team',
   Cuenta: 'Account',
+  Apartados: 'Sections',
+  Plantillas: 'Templates',
   'Sesión iniciada como': 'Signed in as',
   'Idioma del panel': 'Panel language',
   'Cambiar contraseña': 'Change password',

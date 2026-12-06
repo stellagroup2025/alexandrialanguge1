@@ -126,7 +126,7 @@ export function Sheet({
   title: string
   description?: React.ReactNode
   children: React.ReactNode
-  /** true: mediano; 'xl': casi toda la pantalla en ordenador (tablas). */
+  /** true: mediano; 'xl': panel principal, mismo ancho y alto en ordenador (Alumnos, Cobros, Ajustes). */
   wide?: boolean | 'xl'
 }) {
   const tr = useTr()
@@ -137,7 +137,7 @@ export function Sheet({
           'top-auto bottom-0 translate-y-0 max-h-[92dvh] overflow-y-auto rounded-t-2xl p-5 gap-3 grid-cols-[minmax(0,1fr)]',
           'sm:top-[50%] sm:bottom-auto sm:translate-y-[-50%] sm:rounded-2xl',
           'data-[state=open]:slide-in-from-bottom-10 sm:data-[state=open]:slide-in-from-top-[48%]',
-          wide === 'xl' ? 'sm:max-w-[min(72rem,calc(100vw-3rem))]' : wide ? 'sm:max-w-2xl' : 'sm:max-w-lg',
+          wide === 'xl' ? 'sm:max-w-[min(72rem,calc(100vw-3rem))] sm:h-[min(56rem,92dvh)] sm:content-start' : wide ? 'sm:max-w-2xl' : 'sm:max-w-lg',
         )}
       >
         <DialogHeader className='text-left pr-6'>

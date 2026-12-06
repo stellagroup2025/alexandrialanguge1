@@ -28,6 +28,7 @@ test('el profesor sólo ve a sus alumnos y no ve los ajustes de la academia', as
 test('la gerente ve a todos y puede quitar y devolver el acceso a un profesor', async ({ page }) => {
   await login(page, '/admin?panel=ajustes', /\/admin\?panel=ajustes$/, MANAGER)
   const settings = page.getByRole('dialog', { name: 'Ajustes' })
+  await settings.getByRole('tab', { name: 'Equipo' }).click()
   await expect(settings.getByRole('heading', { name: 'Equipo' })).toBeVisible()
   await expect(settings.getByRole('button', { name: 'Añadir persona' })).toHaveCount(0)
 
@@ -60,6 +61,6 @@ test('la cuenta maestra ve de quién es cada alumno y filtra el calendario por p
   await page.getByRole('dialog', { name: 'Alumnos' }).getByText('Ana Ejemplo').click()
   await expect(page.getByRole('dialog', { name: 'Ana Ejemplo' }).getByText('Gerente Demo')).toBeVisible()
 
-  await page.goto('/admin?panel=ajustes')
+  await page.goto('/admin?panel=ajustes&s=equipo')
   await expect(page.getByRole('dialog', { name: 'Ajustes' }).getByRole('button', { name: 'Añadir persona' })).toBeVisible()
 })

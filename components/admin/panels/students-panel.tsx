@@ -43,6 +43,7 @@ export async function StudentsPanel({ ctx, sp }: { ctx: AdminContext; sp: Record
 
   return (
     <PanelSheet
+      size='xl'
       title='Alumnos'
       description={
         <span className='flex flex-wrap gap-x-4 gap-y-1'>

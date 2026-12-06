@@ -43,7 +43,7 @@ test('verificación en dos pasos: alta con QR, código al entrar y la base de da
     // Alta desde Ajustes
     await passwordLogin(page)
     await expect(page).toHaveURL(/\/admin$/)
-    await page.goto('/admin?panel=ajustes')
+    await page.goto('/admin?panel=ajustes&s=cuenta')
     await expect(page.getByText('Desactivada')).toBeVisible()
     await page.getByRole('link', { name: 'Activar', exact: true }).click()
     await expect(page.getByRole('img', { name: /Código QR/ })).toBeVisible()
@@ -52,7 +52,7 @@ test('verificación en dos pasos: alta con QR, código al entrar y la base de da
     let used = await freshTotp(secret, null)
     await page.getByLabel('Código de 6 cifras').fill(used.code)
     await page.getByRole('button', { name: 'Activar' }).click()
-    await expect(page).toHaveURL(/\/admin\?panel=ajustes$/)
+    await expect(page).toHaveURL(/\/admin\?panel=ajustes&s=cuenta$/)
     await expect(page.getByText('Activada', { exact: true })).toBeVisible()
 
     // Con sólo la contraseña, la API no devuelve nada (aunque se salte el panel).
