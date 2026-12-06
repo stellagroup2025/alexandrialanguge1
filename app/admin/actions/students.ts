@@ -1,5 +1,6 @@
 'use server'
 
+import { STUDENT_COLORS } from '@/lib/admin/student-colors'
 import { z } from 'zod'
 import { normalizePhone } from '@/lib/admin/whatsapp'
 import { createSeries } from '@/lib/admin/series'
@@ -32,6 +33,8 @@ const studentSchema = z.object({
     .transform((v) => (v ? v.toLowerCase() : null))
     .refine((v) => v === null || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v), 'Email no válido'),
   level: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).optional().nullable(),
+  /** Color en el calendario; null = automático. */
+  color: z.enum(STUDENT_COLORS).optional().nullable(),
   goals: optionalText(2000),
   defaultPriceCents: cents,
   defaultDurationMin: duration,
@@ -89,6 +92,7 @@ export async function saveStudentAction(input: z.input<typeof studentSchema>): P
       private_notes: d.privateNotes,
       payer_name: d.payerName,
       payer_phone: payerPhone,
+      ...(d.color !== undefined ? { color: d.color } : {}),
       ...(ctx.seesAll && d.teacherId !== undefined ? { teacher_id: d.teacherId } : {}),
     }
 

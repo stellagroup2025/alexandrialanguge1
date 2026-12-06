@@ -22,6 +22,7 @@ import {
 import { lessonPaymentState, lessonStatusState } from '@/lib/admin/lesson-logic'
 import { formatCents } from '@/lib/admin/money'
 import { studentName } from '@/lib/admin/labels'
+import { studentBlockClass } from './student-color'
 import type { LessonView } from '@/lib/admin/queries'
 import { interpolate, type T } from '@/lib/i18n/core'
 import { useAdminData } from './admin-data'
@@ -38,19 +39,57 @@ type TimeOff = { starts_on: string; ends_on: string; reason: string }
 const PX_PER_MIN = 0.9 // 54 px por hora
 const SLOT_MIN = 30
 
-/** Aspecto de cada clase en el calendario: color + texto (nunca sólo color). */
-function blockLook(l: LessonView, t: T = (s, v) => interpolate(s, v)) {
-  if (l.status === 'cancelled') return { cls: 'bg-zinc-100 border-zinc-200 text-zinc-500 line-through', label: t('Cancelada') }
-  if (l.status === 'no_show') return { cls: 'bg-red-100 border-red-200 text-red-900', label: t('No asistió') }
+/** Estado de una clase en el calendario. */
+type BlockState = 'scheduled' | 'unfinished' | 'pending' | 'done' | 'noshow' | 'cancelled'
+type Look = { state: BlockState; label: string }
+
+/** Estado de cada clase: siempre con texto; el color del bloque es el del alumno. */
+function blockLook(l: LessonView, t: T = (s, v) => interpolate(s, v)): Look {
+  if (l.status === 'cancelled') return { state: 'cancelled', label: t('Cancelada') }
+  if (l.status === 'no_show') return { state: 'noshow', label: t('No asistió') }
   if (l.status === 'completed') {
     const pay = lessonPaymentState({ status: l.status, billing: l.billing, billingMode: l.student.billing_mode, charge: l.charge })
-    if (pay.tone === 'warning')
-      return { cls: 'bg-amber-100 border-amber-200 text-amber-950', label: `${t(pay.label)}${l.charge ? ` ${formatCents(l.charge.open_cents)}` : ''}` }
-    return { cls: 'bg-emerald-100 border-emerald-200 text-emerald-950', label: `✓ ${t(pay.label)}` }
+    if (pay.tone === 'warning') return { state: 'pending', label: `${t(pay.label)}${l.charge ? ` ${formatCents(l.charge.open_cents)}` : ''}` }
+    return { state: 'done', label: `✓ ${t(pay.label)}` }
   }
   const st = lessonStatusState(l.status, l.starts_at)
-  if (st.label === 'Sin finalizar') return { cls: 'bg-amber-50 border-amber-400 border-dashed text-amber-950', label: t('Sin finalizar') }
-  return { cls: 'bg-sky-100 border-sky-200 text-sky-950', label: l.confirmation_status === 'confirmed' ? t('Confirmada') : formatCents(l.price_cents) }
+  if (st.label === 'Sin finalizar') return { state: 'unfinished', label: t('Sin finalizar') }
+  return { state: 'scheduled', label: l.confirmation_status === 'confirmed' ? t('Confirmada') : formatCents(l.price_cents) }
+}
+
+/** Punto de estado junto al texto: verde hecho, ámbar pendiente, rojo no asistió. */
+const STATE_DOT: Record<BlockState, string | null> = {
+  scheduled: null,
+  unfinished: 'bg-amber-500',
+  pending: 'bg-amber-500',
+  done: 'bg-emerald-600',
+  noshow: 'bg-red-600',
+  cancelled: null,
+}
+
+/** Etiqueta de estado (ficha de un grupo): aquí el color sí es el del estado. */
+const STATE_PILL: Record<BlockState, string> = {
+  scheduled: 'bg-sky-50 border-sky-200 text-sky-900',
+  unfinished: 'bg-amber-50 border-amber-400 border-dashed text-amber-950',
+  pending: 'bg-amber-50 border-amber-300 text-amber-950',
+  done: 'bg-emerald-50 border-emerald-300 text-emerald-950',
+  noshow: 'bg-red-50 border-red-300 text-red-900',
+  cancelled: 'bg-zinc-50 border-zinc-200 text-zinc-500 line-through',
+}
+
+function StateDot({ state }: { state: BlockState }) {
+  const cls = STATE_DOT[state]
+  return cls ? <span aria-hidden className={cn('mr-1 inline-block h-2 w-2 rounded-full align-[1px] ring-1 ring-white/80', cls)} /> : null
+}
+
+/**
+ * Color del bloque: el del alumno (un grupo va en gris). La cancelada se apaga y
+ * la que está sin finalizar lleva borde discontinuo ámbar, porque pide acción.
+ */
+function itemClass(l: CalItem, state: BlockState) {
+  if (state === 'cancelled') return 'bg-zinc-100 border-zinc-200 text-zinc-500 line-through'
+  const base = l.members ? 'bg-slate-200 border-slate-300 text-slate-900' : studentBlockClass(l.student)
+  return cn(base, state === 'unfinished' && 'border-dashed border-amber-500')
 }
 
 /** Un bloque del calendario: una clase o, si es en grupo, las de todos sus alumnos. */
@@ -94,24 +133,19 @@ function itemName(l: CalItem, full = false, t: T = (s, v) => interpolate(s, v)) 
 }
 
 /** Aspecto de un grupo: manda lo que pide acción (sin finalizar, pendiente de cobro). */
-function itemLook(l: CalItem, t: T = (s, v) => interpolate(s, v)) {
+function itemLook(l: CalItem, t: T = (s, v) => interpolate(s, v)): Look {
   if (!l.members) return blockLook(l, t)
   const active = l.members.filter((m) => m.status !== 'cancelled')
-  if (!active.length) return { cls: blockLook(l.members[0], t).cls, label: t('Cancelada') }
+  if (!active.length) return { state: 'cancelled', label: t('Cancelada') }
   const looks = active.map((m) => blockLook(m, t))
-  const unfinishedLabel = t('Sin finalizar')
-  const unfinished = looks.filter((x) => x.label === unfinishedLabel).length
-  if (unfinished)
-    return {
-      ...looks.find((x) => x.label === unfinishedLabel)!,
-      label: t('Sin finalizar ({n}/{total})', { n: unfinished, total: active.length }),
-    }
-  const pending = looks.filter((x) => x.cls.includes('amber')).length
-  if (pending) return { ...looks.find((x) => x.cls.includes('amber'))!, label: t('{n} por cobrar', { n: pending }) }
+  const unfinished = looks.filter((x) => x.state === 'unfinished').length
+  if (unfinished) return { state: 'unfinished', label: t('Sin finalizar ({n}/{total})', { n: unfinished, total: active.length }) }
+  const pending = looks.filter((x) => x.state === 'pending').length
+  if (pending) return { state: 'pending', label: t('{n} por cobrar', { n: pending }) }
   if (active.every((m) => m.status === 'completed' || m.status === 'no_show'))
-    return { ...looks[0], label: t('✓ Grupo de {n}', { n: active.length }) }
+    return { state: looks[0].state, label: t('✓ Grupo de {n}', { n: active.length }) }
   const total = active.reduce((a, m) => a + m.price_cents, 0)
-  return { cls: looks[0].cls, label: t('{n} alumnos · {amount}', { n: active.length, amount: formatCents(total) }) }
+  return { state: looks[0].state, label: t('{n} alumnos · {amount}', { n: active.length, amount: formatCents(total) }) }
 }
 
 function minutesOf(iso: string, tz: string) {
@@ -650,7 +684,7 @@ function TimeGrid({
                     aria-label={`${itemName(l, true, t)}, ${time}, ${look.label}`}
                     className={cn(
                       'absolute z-10 overflow-hidden rounded-md border px-2 py-1 text-left text-xs leading-tight hover:brightness-95 hover:shadow focus-visible:ring-2 focus-visible:ring-primary',
-                      look.cls,
+                      itemClass(l, look.state),
                     )}
                     style={{
                       top: (start - startHour * 60) * PX_PER_MIN + 1,
@@ -665,13 +699,15 @@ function TimeGrid({
                       {/* Bloque corto: hora y estado en la misma línea (nunca sólo el color). */}
                       {h < 40 && (
                         <span className='font-normal opacity-90'>
-                          , <span className='tabular'>{time}</span> · {look.label}
+                          , <span className='tabular'>{time}</span> · <StateDot state={look.state} />
+                          {look.label}
                         </span>
                       )}
                     </span>
                     {h >= 40 && (
                       <span className='block truncate opacity-90'>
-                        <span className='tabular'>{time}</span> · {look.label}
+                        <span className='tabular'>{time}</span> · <StateDot state={look.state} />
+                        {look.label}
                       </span>
                     )}
                   </button>
@@ -722,11 +758,14 @@ function WeekList({
                       key={l.id}
                       type='button'
                       onClick={() => onOpen(l.id)}
-                      className={cn('flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm', look.cls)}
+                      className={cn('flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm', itemClass(l, look.state))}
                     >
                       <span className='tabular font-semibold'>{formatTime(l.starts_at, tz)}</span>
                       <span className='truncate flex-1'>{itemName(l, true, t)}</span>
-                      <span className='text-xs whitespace-nowrap'>{look.label}</span>
+                      <span className='text-xs whitespace-nowrap'>
+                        <StateDot state={look.state} />
+                        {look.label}
+                      </span>
                     </button>
                   )
                 })}
@@ -769,7 +808,7 @@ function MonthGrid({
       <div className='grid grid-cols-7 gap-1'>
         {days.map((d) => {
           const ls = (byDay.get(d) ?? []).filter((l) => l.status !== 'cancelled')
-          const pending = ls.filter((l) => itemLook(l, t).cls.includes('amber')).length
+          const pending = ls.filter((l) => ['pending', 'unfinished'].includes(itemLook(l, t).state)).length
           return (
             <Link
               key={d}
@@ -792,11 +831,15 @@ function MonthGrid({
                     {pending > 0 && <span className='block text-amber-800'>{t('{n} pend.', { n: pending })}</span>}
                   </p>
                   <ul className='mt-1 hidden space-y-0.5 sm:block'>
-                    {ls.slice(0, 3).map((l) => (
-                      <li key={l.id} className={cn('truncate rounded px-1 tabular', itemLook(l, t).cls.includes('amber') ? 'bg-amber-50 text-amber-900' : l.status === 'completed' ? 'bg-emerald-50 text-emerald-900' : 'bg-primary/5')}>
-                        {formatTime(l.starts_at, tz)} {itemName(l, false, t)}
-                      </li>
-                    ))}
+                    {ls.slice(0, 3).map((l) => {
+                      const state = itemLook(l, t).state
+                      return (
+                        <li key={l.id} className={cn('truncate rounded border px-1 tabular', itemClass(l, state))}>
+                          <StateDot state={state} />
+                          {formatTime(l.starts_at, tz)} {itemName(l, false, t)}
+                        </li>
+                      )
+                    })}
                     {ls.length > 3 && <li className='px-1 text-muted-foreground'>{t('+{n} más', { n: ls.length - 3 })}</li>}
                   </ul>
                 </>
@@ -845,7 +888,7 @@ function GroupCard({ members }: { members: LessonView[] }) {
                   <span className='block font-medium truncate'>{studentName(m.student)}</span>
                   <span className='block text-xs text-muted-foreground tabular'>{formatCents(m.price_cents)}</span>
                 </span>
-                <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium', look.cls)}>{look.label}</span>
+                <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium', STATE_PILL[look.state])}>{look.label}</span>
               </button>
               {isOpen && (
                 <div className='space-y-2 border-t bg-muted/30 p-3'>

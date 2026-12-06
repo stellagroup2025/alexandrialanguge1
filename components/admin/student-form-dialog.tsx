@@ -1,5 +1,7 @@
 'use client'
 
+import { isStudentColor, STUDENT_COLORS, STUDENT_COLOR_LABEL } from '@/lib/admin/student-colors'
+import { STUDENT_COLOR_CLASS } from './student-color'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
@@ -10,6 +12,7 @@ import { saveStudentAction } from '@/app/admin/actions/students'
 import { saveLessonAction } from '@/app/admin/actions/lessons'
 import { BILLING_MODE_LABEL, LEVELS, PAYMENT_METHOD_LABEL, RECEIVED_METHODS, type BillingMode } from '@/lib/admin/labels'
 import { isoWeekday, todayIso } from '@/lib/admin/dates'
+import { cn } from '@/lib/utils'
 import { Field, MoneyInput, NativeSelect, Sheet } from './ui'
 import { WeekdayPicker } from './lesson-form-dialog'
 import { useServerAction } from './use-server-action'
@@ -25,6 +28,8 @@ export type StudentFormValues = {
   phone: string | null
   email: string | null
   level: string | null
+  /** Color en el calendario (null = automático). */
+  color?: string | null
   goals: string | null
   default_price_cents: number
   default_duration_min: number
@@ -105,6 +110,7 @@ export function StudentFormDialog({
           phone: v.phone,
           email: v.email,
           level: (v.level || null) as never,
+          color: isStudentColor(v.color) ? v.color : null,
           goals: v.goals,
           defaultPriceCents: v.default_price_cents,
           defaultDurationMin: v.default_duration_min,
@@ -219,6 +225,31 @@ export function StudentFormDialog({
             </NativeSelect>
           </Field>
         </div>
+
+        <fieldset>
+          <legend className='text-sm font-medium'>{t('Color en el calendario')}</legend>
+          <div className='mt-1.5 flex flex-wrap items-center gap-1.5'>
+            <button
+              type='button'
+              aria-pressed={!isStudentColor(v.color)}
+              onClick={() => set('color', null)}
+              className={cn('h-8 rounded-full border px-3 text-xs', !isStudentColor(v.color) ? 'border-primary bg-primary text-primary-foreground' : 'bg-white hover:bg-accent')}
+            >
+              {t('Automático')}
+            </button>
+            {STUDENT_COLORS.map((c) => (
+              <button
+                key={c}
+                type='button'
+                aria-pressed={v.color === c}
+                aria-label={t(STUDENT_COLOR_LABEL[c])}
+                title={t(STUDENT_COLOR_LABEL[c])}
+                onClick={() => set('color', c)}
+                className={cn('h-8 w-8 rounded-full border-2 border-white ring-offset-1', STUDENT_COLOR_CLASS[c].dot, v.color === c ? 'ring-2 ring-foreground' : 'hover:ring-2 hover:ring-foreground/30')}
+              />
+            ))}
+          </div>
+        </fieldset>
 
         <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
           <Field label='Modalidad de pago' htmlFor='st-billing'>
