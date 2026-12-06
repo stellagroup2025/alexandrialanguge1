@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Plus, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -9,9 +9,11 @@ import {
   addDays,
   addMonths,
   formatDayLong,
-  formatDayShort,
   formatMonthYear,
   formatTime,
+  formatWeekTitle,
+  formatWeekdayShort,
+  isoWeekNumber,
   startOfMonth,
   startOfWeek,
   weekdays,
@@ -38,17 +40,17 @@ const SLOT_MIN = 30
 
 /** Aspecto de cada clase en el calendario: color + texto (nunca sólo color). */
 function blockLook(l: LessonView, t: T = (s, v) => interpolate(s, v)) {
-  if (l.status === 'cancelled') return { cls: 'bg-zinc-50 border-zinc-200 text-zinc-500 line-through', label: t('Cancelada') }
-  if (l.status === 'no_show') return { cls: 'bg-red-50 border-red-300 text-red-900', label: t('No asistió') }
+  if (l.status === 'cancelled') return { cls: 'bg-zinc-100 border-zinc-200 text-zinc-500 line-through', label: t('Cancelada') }
+  if (l.status === 'no_show') return { cls: 'bg-red-100 border-red-200 text-red-900', label: t('No asistió') }
   if (l.status === 'completed') {
     const pay = lessonPaymentState({ status: l.status, billing: l.billing, billingMode: l.student.billing_mode, charge: l.charge })
     if (pay.tone === 'warning')
-      return { cls: 'bg-amber-50 border-amber-300 text-amber-950', label: `${t(pay.label)}${l.charge ? ` ${formatCents(l.charge.open_cents)}` : ''}` }
-    return { cls: 'bg-emerald-50 border-emerald-300 text-emerald-950', label: `✓ ${t(pay.label)}` }
+      return { cls: 'bg-amber-100 border-amber-200 text-amber-950', label: `${t(pay.label)}${l.charge ? ` ${formatCents(l.charge.open_cents)}` : ''}` }
+    return { cls: 'bg-emerald-100 border-emerald-200 text-emerald-950', label: `✓ ${t(pay.label)}` }
   }
   const st = lessonStatusState(l.status, l.starts_at)
   if (st.label === 'Sin finalizar') return { cls: 'bg-amber-50 border-amber-400 border-dashed text-amber-950', label: t('Sin finalizar') }
-  return { cls: 'bg-white border-primary/40 text-foreground', label: l.confirmation_status === 'confirmed' ? t('Confirmada') : formatCents(l.price_cents) }
+  return { cls: 'bg-sky-100 border-sky-200 text-sky-950', label: l.confirmation_status === 'confirmed' ? t('Confirmada') : formatCents(l.price_cents) }
 }
 
 /** Un bloque del calendario: una clase o, si es en grupo, las de todos sus alumnos. */
@@ -215,9 +217,24 @@ export function Calendar({
     />
   )
 
+  const newLesson = () => setSlot({ date: day >= today ? day : today, time: '17:00' })
+
   return (
-    <div>
-      <Toolbar view={view} day={day} today={today} onNew={() => setSlot({ date: day >= today ? day : today, time: '17:00' })} />
+    <>
+      {/* Columna izquierda (ordenador), como en Google Calendar: crear y mini mes. Los filtros y avisos los pone la página debajo. */}
+      <aside className='hidden lg:col-start-1 lg:row-start-1 lg:block'>
+        <button
+          type='button'
+          onClick={newLesson}
+          className='inline-flex h-14 items-center gap-3 rounded-2xl border bg-white pl-4 pr-6 text-sm font-medium shadow-md transition-shadow hover:shadow-lg'
+        >
+          <Plus className='h-6 w-6 text-primary' aria-hidden /> {t('Crear')}
+        </button>
+        <MiniMonth day={day} today={today} view={view} />
+      </aside>
+
+    <div className='min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1'>
+      <Toolbar view={view} day={day} today={today} onNew={newLesson} />
 
       {view === 'mes' ? (
         <MonthGrid day={day} today={today} byDay={byDay} offOn={offOn} tz={tz} />
@@ -297,13 +314,76 @@ export function Calendar({
       {/* Botón flotante en móvil */}
       <button
         type='button'
-        onClick={() => setSlot({ date: day >= today ? day : today, time: '17:00' })}
+        onClick={newLesson}
         className='md:hidden fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center'
         aria-label={t('Nueva clase')}
       >
         <Plus className='h-6 w-6' aria-hidden />
       </button>
     </div>
+    </>
+  )
+}
+
+/** Mini mes de la columna izquierda: ir a cualquier día con un toque. */
+function MiniMonth({ day, today, view }: { day: string; today: string; view: CalendarView }) {
+  const links = usePanelLinks()
+  const { t, lang } = useI18n()
+  const [month, setMonth] = useState(startOfMonth(day))
+  useEffect(() => setMonth(startOfMonth(day)), [day])
+  const v = view === 'auto' ? undefined : view
+  const first = startOfWeek(month)
+  const weeks = Array.from({ length: 6 }, (_, i) => addDays(first, 7 * i))
+  const selectedWeek = startOfWeek(day)
+  const weekView = view === 'semana' || view === 'auto'
+
+  return (
+    <nav aria-label={t('Ir a una fecha')} className='mt-5'>
+      <div className='flex items-center justify-between'>
+        <p className='pl-1 text-sm font-medium first-letter:uppercase'>{formatMonthYear(month, lang)}</p>
+        <div className='flex'>
+          <button type='button' onClick={() => setMonth(addMonths(month, -1))} aria-label={t('Mes anterior')} className='flex h-7 w-7 items-center justify-center rounded-full hover:bg-accent'>
+            <ChevronLeft className='h-4 w-4' aria-hidden />
+          </button>
+          <button type='button' onClick={() => setMonth(addMonths(month, 1))} aria-label={t('Mes siguiente')} className='flex h-7 w-7 items-center justify-center rounded-full hover:bg-accent'>
+            <ChevronRight className='h-4 w-4' aria-hidden />
+          </button>
+        </div>
+      </div>
+      <div className='mt-1 grid grid-cols-[1.5rem_repeat(7,minmax(0,1fr))] items-center text-center text-xs'>
+        <span />
+        {weekdays(lang).map((w) => (
+          <span key={w.value} className='py-1 text-[11px] text-muted-foreground' aria-hidden>
+            {w.short.slice(0, 1).toUpperCase()}
+          </span>
+        ))}
+        {weeks.map((ws) => (
+          <Fragment key={ws}>
+            <span className={cn('flex h-7 items-center justify-center rounded-l text-[10px] text-muted-foreground tabular', weekView && ws === selectedWeek ? 'bg-primary/10' : 'bg-muted/60')} aria-hidden>
+              {isoWeekNumber(ws)}
+            </span>
+            {Array.from({ length: 7 }, (_, i) => addDays(ws, i)).map((d, i) => (
+              <span key={d} className={cn('flex h-7 items-center justify-center', weekView && ws === selectedWeek && 'bg-primary/10', weekView && ws === selectedWeek && i === 6 && 'rounded-r')}>
+                <Link
+                  href={links.calendar({ v, d: d === today ? undefined : d })}
+                  scroll={false}
+                  title={formatDayLong(d, lang)}
+                  aria-current={d === day ? 'date' : undefined}
+                  className={cn(
+                    'flex h-6 w-6 items-center justify-center rounded-full tabular hover:bg-accent',
+                    !d.startsWith(month.slice(0, 7)) && 'text-muted-foreground/60',
+                    d === day && d !== today && 'bg-primary/20 font-semibold text-primary',
+                    d === today && 'bg-primary font-semibold text-primary-foreground hover:bg-primary',
+                  )}
+                >
+                  {Number(d.slice(8))}
+                </Link>
+              </span>
+            ))}
+          </Fragment>
+        ))}
+      </div>
+    </nav>
   )
 }
 
@@ -319,18 +399,19 @@ function Toolbar({ view, day, today, onNew }: { view: CalendarView; day: string;
   const stepWeek = (n: number) => go(addDays(day, 7 * n))
   const stepMonth = (n: number) => go(addMonths(startOfMonth(day), n))
 
-  const weekTitle = `${formatDayShort(weekStart, lang)} – ${formatDayShort(addDays(weekStart, 6), lang)}`
+  const weekTitle = formatWeekTitle(weekStart, lang)
+  const weekBadge = <span className='rounded-md bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground tabular whitespace-nowrap'>{t('Semana {n}', { n: isoWeekNumber(day) })}</span>
   const title =
     view === 'mes' ? formatMonthYear(day, lang) : view === 'dia' ? formatDayLong(day, lang) : view === 'semana' ? weekTitle : null
 
   const arrows = (prev: string, next: string, cls?: string) => (
-    <div className={cn('flex gap-1', cls)}>
-      <Button asChild variant='outline' size='icon' className='h-10 w-10 rounded-full'>
+    <div className={cn('flex', cls)}>
+      <Button asChild variant='ghost' size='icon' className='h-10 w-10 rounded-full'>
         <Link href={prev} scroll={false} aria-label={t('Anterior')}>
           <ChevronLeft aria-hidden />
         </Link>
       </Button>
-      <Button asChild variant='outline' size='icon' className='h-10 w-10 rounded-full'>
+      <Button asChild variant='ghost' size='icon' className='h-10 w-10 rounded-full'>
         <Link href={next} scroll={false} aria-label={t('Siguiente')}>
           <ChevronRight aria-hidden />
         </Link>
@@ -355,7 +436,12 @@ function Toolbar({ view, day, today, onNew }: { view: CalendarView; day: string;
   }
 
   return (
-    <div className='mb-3 flex flex-wrap items-center gap-2'>
+    <div className='mb-3 flex flex-wrap items-center gap-x-2 gap-y-2'>
+      <Button asChild variant='outline' className='h-10 rounded-full px-5'>
+        <Link href={links.calendar({ v })} scroll={false} aria-current={day === today ? 'date' : undefined}>
+          {t('Hoy')}
+        </Link>
+      </Button>
       {view === 'auto' ? (
         <>
           {arrows(stepDay(-1), stepDay(1), 'md:hidden')}
@@ -368,20 +454,16 @@ function Toolbar({ view, day, today, onNew }: { view: CalendarView; day: string;
       ) : (
         arrows(stepDay(-1), stepDay(1))
       )}
-      {day !== today && (
-        <Button asChild variant='outline' className='h-10 rounded-full px-4'>
-          <Link href={links.calendar({ v })} scroll={false}>
-            {t('Hoy')}
-          </Link>
-        </Button>
-      )}
-      <h1 className='text-lg md:text-xl font-semibold first-letter:uppercase min-w-0'>
-        {title ?? (
-          <>
-            <span className='md:hidden first-letter:uppercase inline-block'>{formatDayLong(day, lang)}</span>
-            <span className='hidden md:inline'>{weekTitle}</span>
-          </>
-        )}
+      <h1 className='flex min-w-0 items-center gap-2 text-lg font-normal md:text-[22px]'>
+        <span className='first-letter:uppercase'>
+          {title ?? (
+            <>
+              <span className='inline-block first-letter:uppercase md:hidden'>{formatDayLong(day, lang)}</span>
+              <span className='hidden first-letter:uppercase md:inline-block'>{weekTitle}</span>
+            </>
+          )}
+        </span>
+        {view !== 'mes' && <span className={cn('hidden', view === 'auto' ? 'md:inline-flex' : 'sm:inline-flex')}>{weekBadge}</span>}
       </h1>
       <div className='ml-auto flex items-center gap-2'>
         <nav aria-label={t('Vista del calendario')} className='flex gap-0.5 rounded-full border bg-white p-0.5'>
@@ -389,7 +471,7 @@ function Toolbar({ view, day, today, onNew }: { view: CalendarView; day: string;
           {viewLink('semana', 'Semana')}
           {viewLink('mes', 'Mes')}
         </nav>
-        <Button className='hidden md:inline-flex h-10 rounded-full' onClick={onNew}>
+        <Button className='hidden md:inline-flex lg:hidden h-10 rounded-full' onClick={onNew}>
           <Plus aria-hidden /> {t('Clase')}
         </Button>
       </div>
@@ -472,7 +554,6 @@ function TimeGrid({
   const rootRef = useRef<HTMLDivElement>(null)
   const firstDay = days[0]
   const { t, lang } = useI18n()
-  const wd = weekdays(lang)
 
   // Vista de un día (móvil): si la primera clase queda fuera de la pantalla, se acerca.
   useEffect(() => {
@@ -495,24 +576,25 @@ function TimeGrid({
   }, [tz])
 
   return (
-    <div ref={rootRef} className='rounded-xl border bg-white overflow-hidden'>
+    <div ref={rootRef} className='rounded-2xl border bg-white overflow-clip'>
       {multi && (
-        <div className='grid border-b' style={{ gridTemplateColumns: `3rem repeat(${days.length}, minmax(0, 1fr))` }}>
+        <div className='sticky top-14 z-20 grid rounded-t-2xl border-b bg-white' style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` }}>
           <div />
-          {days.map((d, i) => {
+          {days.map((d) => {
             const off = offOn(d)
             return (
-              <div key={d} className={cn('px-1 py-2 text-center border-l', off && 'bg-sky-50')}>
-                <p className={cn('text-xs text-muted-foreground', d === today && 'text-primary font-semibold')}>{wd[i].short}</p>
+              <div key={d} className='min-w-0 border-l px-1 pb-1.5 pt-2 text-center'>
+                <p className={cn('text-[11px] font-medium uppercase tracking-wide text-muted-foreground', d === today && 'text-primary')}>{formatWeekdayShort(d, lang)}</p>
                 <p
                   className={cn(
-                    'mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold tabular',
+                    'mx-auto mt-0.5 flex h-11 w-11 items-center justify-center rounded-full text-2xl tabular',
                     d === today && 'bg-primary text-primary-foreground',
                   )}
                 >
                   {Number(d.slice(8))}
                 </p>
-                {off && <p className='truncate text-[10px] text-sky-800'>{off.reason}</p>}
+                {/* Día no laborable: como un evento de todo el día. */}
+                {off && <p className='mt-1 truncate rounded bg-sky-700 px-1.5 py-0.5 text-left text-[11px] font-medium text-white'>{off.reason}</p>}
               </div>
             )
           })}
@@ -521,10 +603,10 @@ function TimeGrid({
       {!multi && offOn(days[0]) && (
         <p className='border-b bg-sky-50 px-3 py-1.5 text-sm text-sky-900'>{t('No laborable: {reason}', { reason: offOn(days[0])!.reason })}</p>
       )}
-      <div className='grid relative' style={{ gridTemplateColumns: `3rem repeat(${days.length}, minmax(0, 1fr))` }}>
+      <div className='grid relative' style={{ gridTemplateColumns: `${multi ? '3.5rem' : '3rem'} repeat(${days.length}, minmax(0, 1fr))` }}>
         <div className='relative' style={{ height }}>
           {hours.map((h, i) => (
-            <span key={h} className='absolute right-1.5 -translate-y-1/2 text-[11px] text-muted-foreground tabular' style={{ top: i * hourPx }}>
+            <span key={h} className='absolute right-2 -translate-y-1/2 text-[11px] text-muted-foreground tabular' style={{ top: i * hourPx }}>
               {i === 0 ? '' : `${String(h).padStart(2, '0')}:00`}
             </span>
           ))}
@@ -567,7 +649,7 @@ function TimeGrid({
                     }}
                     aria-label={`${itemName(l, true, t)}, ${time}, ${look.label}`}
                     className={cn(
-                      'absolute z-10 overflow-hidden rounded-lg border px-1.5 py-1 text-left text-xs shadow-sm hover:ring-2 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-primary',
+                      'absolute z-10 overflow-hidden rounded-md border px-2 py-1 text-left text-xs leading-tight hover:brightness-95 hover:shadow focus-visible:ring-2 focus-visible:ring-primary',
                       look.cls,
                     )}
                     style={{
@@ -577,13 +659,21 @@ function TimeGrid({
                       width: `calc(${100 / lanes}% - 4px)`,
                     }}
                   >
-                    <span className='block truncate font-semibold'>
-                      <span className='tabular font-normal'>{time}</span> {l.members ? itemName(l, false, t) : l.student.first_name}
+                    <span className='block truncate font-medium'>
+                      {l.members ? itemName(l, false, t) : l.student.first_name}
                       {!multi && !l.members && ` ${l.student.last_name}`}
-                      {/* Bloque corto: el estado va en la misma línea (nunca sólo el color). */}
-                      {h < 40 && <span className='font-normal opacity-90'> · {look.label}</span>}
+                      {/* Bloque corto: hora y estado en la misma línea (nunca sólo el color). */}
+                      {h < 40 && (
+                        <span className='font-normal opacity-90'>
+                          , <span className='tabular'>{time}</span> · {look.label}
+                        </span>
+                      )}
                     </span>
-                    {h >= 40 && <span className='block truncate opacity-90'>{look.label}</span>}
+                    {h >= 40 && (
+                      <span className='block truncate opacity-90'>
+                        <span className='tabular'>{time}</span> · {look.label}
+                      </span>
+                    )}
                   </button>
                 )
               })}

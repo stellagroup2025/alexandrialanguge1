@@ -123,7 +123,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
   return (
     <AdminDataProvider value={adminData}>
-      <div className='mb-3 flex gap-2 overflow-x-auto pb-1 -mx-1 px-1' aria-label={t('Avisos')}>
+      {/* Ordenador: columna izquierda (crear, mini mes, filtros y avisos) y el calendario a la derecha. */}
+      <div className='lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-6'>
+      <div
+        className='mb-3 flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 lg:col-start-1 lg:row-start-2 lg:mx-0 lg:mt-5 lg:flex-col lg:items-stretch lg:overflow-visible lg:px-0 lg:[&>*]:whitespace-normal lg:[&>*]:rounded-xl'
+        aria-label={t('Avisos')}
+      >
         {adminData.teachers.length > 1 && <TeacherFilter teachers={adminData.teachers} current={prof} />}
         {adminData.students.length > 1 && <StudentFilter students={adminData.students} selected={al} />}
         {newLeadsCount > 0 && (
@@ -174,6 +179,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       </div>
 
       <Calendar view={view} day={day} today={today} lessons={lessons} timeOff={timeOff} />
+      </div>
       {meetConnected && <AttendanceSync />}
 
       {panel}

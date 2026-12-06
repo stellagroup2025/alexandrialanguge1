@@ -1,5 +1,10 @@
 /** Traducciones: zona calendar. */
 export const calendar: Record<string, string> = {
+  Crear: 'Create',
+  'Ir a una fecha': 'Go to a date',
+  'Mes anterior': 'Previous month',
+  'Mes siguiente': 'Next month',
+  'Semana {n}': 'Week {n}',
   // Calendario (components/admin/calendar.tsx)
   Cancelada: 'Cancelled',
   'No asistió': 'No-show',

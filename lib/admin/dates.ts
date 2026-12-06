@@ -153,6 +153,11 @@ export function formatDayShort(iso: string, lang?: DateLang) {
   )
 }
 
+/** «lun», «Mon»: el día de la semana en corto, para las cabeceras del calendario. */
+export function formatWeekdayShort(iso: string, lang?: DateLang) {
+  return new Intl.DateTimeFormat(loc(lang), { weekday: 'short', timeZone: 'UTC' }).format(calendarDate(iso)).replace(/\./g, '')
+}
+
 export function formatDateNumeric(iso: string, lang?: DateLang) {
   return new Intl.DateTimeFormat(loc(lang), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(
     calendarDate(iso),
@@ -161,6 +166,24 @@ export function formatDateNumeric(iso: string, lang?: DateLang) {
 
 export function formatMonthYear(iso: string, lang?: DateLang) {
   return new Intl.DateTimeFormat(loc(lang), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(calendarDate(iso))
+}
+
+/** Número de semana ISO (la del jueves de esa semana). */
+export function isoWeekNumber(iso: string) {
+  const thursday = addDays(iso, 4 - isoWeekday(iso))
+  return Math.floor(daysBetween(`${thursday.slice(0, 4)}-01-01`, thursday) / 7) + 1
+}
+
+/** Título de una semana: «diciembre de 2026» o, si cae entre dos meses, «nov – dic 2026». */
+export function formatWeekTitle(weekStartIso: string, lang?: DateLang) {
+  const end = addDays(weekStartIso, 6)
+  if (weekStartIso.slice(0, 7) === end.slice(0, 7)) return formatMonthYear(weekStartIso, lang)
+  const short = (iso: string, year: boolean) =>
+    new Intl.DateTimeFormat(loc(lang), { month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' })
+      .format(calendarDate(iso))
+      .replace(/\./g, '')
+  const sameYear = weekStartIso.slice(0, 4) === end.slice(0, 4)
+  return `${short(weekStartIso, !sameYear)} – ${short(end, true)}`
 }
 
 export function formatTime(instant: Date | string, tz: string = DEFAULT_TZ) {
