@@ -17,6 +17,8 @@ type Info = {
   ih: number
   vvH: number
   vvTop: number
+  units: string
+  fixed: string[]
   under: string[]
   below: string[]
   history: string[]
@@ -58,6 +60,23 @@ export default function DiagOverlay() {
         const r = e.getBoundingClientRect()
         if (r.height > 0 && r.bottom + scrollY > footerBottom + 2) below.push(describe(e))
       })
+      // Lo que miden las unidades de pantalla en este navegador.
+      const probe = document.createElement('div')
+      probe.style.cssText = 'position:absolute;top:0;left:0;width:0;visibility:hidden;pointer-events:none'
+      document.body.appendChild(probe)
+      const unit = (u: string) => {
+        probe.style.height = `100${u}`
+        return `${u}=${Math.round(probe.getBoundingClientRect().height)}`
+      }
+      const units = ['vh', 'dvh', 'svh', 'lvh'].map(unit).join(' ')
+      probe.remove()
+      // Todo lo que esté fijo en pantalla (candidatos a alargar el scroll).
+      const fixed: string[] = []
+      document.querySelectorAll('body *').forEach((e) => {
+        if ((e as HTMLElement).closest('[data-diag]')) return
+        const cs = getComputedStyle(e)
+        if (cs.position === 'fixed' && cs.display !== 'none') fixed.push(describe(e))
+      })
       const vv = window.visualViewport
       const under = document
         .elementsFromPoint(innerWidth / 2, Math.max(0, innerHeight - 60))
@@ -74,6 +93,8 @@ export default function DiagOverlay() {
         ih: innerHeight,
         vvH: Math.round(vv?.height ?? 0),
         vvTop: Math.round(vv?.offsetTop ?? 0),
+        units,
+        fixed: fixed.slice(0, 4),
         under,
         below: below.slice(0, 6),
         history: [...history],
@@ -114,6 +135,10 @@ export default function DiagOverlay() {
       <div>
         máx {info.maxSh} · body {info.bodyH} · bajado {info.y} · pantalla {info.ih} · vv {info.vvH}/{info.vvTop}
       </div>
+      <div>
+        {info.units} · cliente {document.documentElement.clientHeight}
+      </div>
+      <div>fijos: {info.fixed.join(' ; ') || 'ninguno'}</div>
       <div>alturas: {info.history.join(' | ')}</div>
       <div>bajo el dedo: {info.under.join(' › ') || '—'}</div>
       <div>tras el footer: {info.below.join(' ; ') || 'nada'}</div>
