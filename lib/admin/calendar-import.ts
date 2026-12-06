@@ -62,13 +62,30 @@ function plain(s: string) {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
-/** «Clase con Ana López - inglés B2» → «Ana López». */
-export function nameFromTitle(title: string): string {
-  const tokens = title
+function titleTokens(title: string) {
+  return title
     .replace(/[\p{Extended_Pictographic}]/gu, ' ')
     .split(/[\s\-–—|:/·()[\],.]+/)
     .filter(Boolean)
-  const kept = tokens.filter((t) => !NOISE.has(plain(t)))
+}
+
+/**
+ * Palabras que aparecen en casi todos los títulos (p. ej. el nombre de la
+ * profesora: «Ana B2 Alexandra», «Jorge - Alexandra»): no son del alumno.
+ */
+export function repeatedWords(titles: string[]): Set<string> {
+  const unique = [...new Set(titles.map((t) => t.trim()).filter(Boolean))]
+  const out = new Set<string>()
+  if (unique.length < 3) return out
+  const counts = new Map<string, number>()
+  for (const t of unique) for (const w of new Set(titleTokens(t).map(plain))) counts.set(w, (counts.get(w) ?? 0) + 1)
+  for (const [w, n] of counts) if (n >= 3 && n >= unique.length * 0.4 && !CONNECTORS.has(w)) out.add(w)
+  return out
+}
+
+/** «Clase con Ana López - inglés B2» → «Ana López». */
+export function nameFromTitle(title: string, extraNoise: Set<string> = new Set()): string {
+  const kept = titleTokens(title).filter((t) => !NOISE.has(plain(t)) && !extraNoise.has(plain(t)))
   while (kept.length && CONNECTORS.has(plain(kept[0]))) kept.shift()
   while (kept.length && CONNECTORS.has(plain(kept[kept.length - 1]))) kept.pop()
   const name = kept.join(' ').trim()
@@ -239,10 +256,11 @@ export function planImport(
   // Cambios de una serie cuyo evento original no está en el archivo: clases sueltas.
   for (const [uid, list] of overrides) if (!masterUids.has(uid)) list.forEach(asSingle)
 
-  // Agrupar por persona (nombre sacado del título).
+  // Agrupar por persona (nombre sacado del título, sin lo que se repite en todos).
+  const repeated = repeatedWords(items.map((it) => it.e.summary))
   const groups = new Map<string, ImportGroup & { _emails: (string | null)[]; _urls: (string | null)[] }>()
   for (const it of items) {
-    const name = nameFromTitle(it.e.summary || 'Sin título')
+    const name = nameFromTitle(it.e.summary || 'Sin título', repeated)
     const key = plain(name)
     let g = groups.get(key)
     if (!g) {

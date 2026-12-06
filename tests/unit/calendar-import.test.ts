@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nameFromTitle, planImport } from '@/lib/admin/calendar-import'
+import { nameFromTitle, planImport, repeatedWords } from '@/lib/admin/calendar-import'
 import { parseIcs } from '@/lib/admin/ics'
 
 // Calendario de ejemplo (datos inventados) con el formato que exporta Google Calendar.
@@ -130,6 +130,22 @@ describe('sacar el nombre del alumno del título', () => {
     ['Lucía de la Fuente', 'Lucía de la Fuente'],
     ['Clase', 'Clase'],
   ])('«%s» → «%s»', (title, name) => expect(nameFromTitle(title)).toBe(name))
+})
+
+describe('el nombre de la profesora en todos los títulos', () => {
+  const titles = ['Ana B2- C1 Alexandra', 'Jorge -Alexandra', 'Lucía Pérez - Alexandra', 'Pedro Alexandra', 'Ana B2- C1 Alexandra', 'Dentista']
+  it('se detecta por repetirse en casi todos y se quita del nombre del alumno', () => {
+    const noise = repeatedWords(titles)
+    expect([...noise]).toEqual(['alexandra'])
+    expect(titles.map((t) => nameFromTitle(t, noise))).toEqual(['Ana', 'Jorge', 'Lucía Pérez', 'Pedro', 'Ana', 'Dentista'])
+  })
+  it('con pocos títulos o nombres que sólo se repiten un par de veces no se quita nada', () => {
+    expect(repeatedWords(['Ana Alexandra', 'Jorge Alexandra']).size).toBe(0)
+    expect(repeatedWords(['Ana López', 'Ana B2', 'Jorge', 'Pedro', 'Lucía', 'Marta', 'Luis']).size).toBe(0)
+  })
+  it('si el título sólo tiene esa palabra, se queda el título', () => {
+    expect(nameFromTitle('Alexandra', new Set(['alexandra']))).toBe('Alexandra')
+  })
 })
 
 describe('plan de importación', () => {
