@@ -4,7 +4,7 @@ import { login } from './helpers'
 // Requiere el seed recién cargado (Ana Ejemplo, Luis Prueba, Marta Demo).
 test('clase en grupo: varios alumnos y un precio, un bloque en el calendario', async ({ page }) => {
   await login(page, '/admin?v=dia', /\/admin\?v=dia$/)
-  await page.getByRole('button', { name: 'Clase', exact: true }).click()
+  await page.getByRole('button', { name: 'Crear', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Nueva clase' })
   await dialog.getByRole('radio', { name: 'En grupo' }).click()
   await dialog.getByRole('checkbox', { name: 'Ana Ejemplo' }).check()

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { login } from './helpers'
 
-// Requiere el seed recién cargado: Ana tiene clases de 18:00 sin finalizar (20 €).
+// Requiere el seed recién cargado: Ana tiene siempre clases de 18:00 sin finalizar (20 €), las de la semana pasada.
 test('recobro: quien debe sale en Cobros y se le reclama con el detalle de lo pendiente', async ({ page, context }) => {
   // WhatsApp no se abre de verdad en la prueba.
   await context.route('https://web.whatsapp.com/**', (r) => r.fulfill({ body: 'WhatsApp Web' }))

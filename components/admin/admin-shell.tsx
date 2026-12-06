@@ -44,7 +44,7 @@ export function AdminShell({ children, workspaceName }: { children: React.ReactN
     <div className='min-h-screen'>
       <NavigationProgress />
       <header className='sticky top-0 z-30 border-b bg-white/95 backdrop-blur'>
-        <div className='mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:px-6'>
+        <div className='mx-auto flex h-14 max-w-[110rem] items-center gap-2 px-3 sm:px-6'>
           <Link href={links.calendar()} scroll={false} className='flex min-w-0 items-center gap-2' aria-label={t('Calendario')}>
             <Image src='/LogoAlexandria.png' alt='' width={32} height={32} className='h-8 w-8 object-contain' />
             <span className='hidden sm:block truncate text-sm font-semibold'>{workspaceName || 'Panel'}</span>
@@ -74,7 +74,7 @@ export function AdminShell({ children, workspaceName }: { children: React.ReactN
           </div>
         )}
       </header>
-      <main className='mx-auto w-full max-w-6xl px-3 sm:px-6 pt-3 md:pt-5 pb-24'>{children}</main>
+      <main className='mx-auto w-full max-w-[110rem] px-3 sm:px-6 pt-3 md:pt-5 pb-24'>{children}</main>
     </div>
   )
 }
