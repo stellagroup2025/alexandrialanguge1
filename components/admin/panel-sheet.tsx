@@ -1,7 +1,9 @@
 'use client'
 
 import { useRouter, useSearchParams } from 'next/navigation'
+import { useState } from 'react'
 import { calendarHref, panelHref, studentHref, type PanelKey } from '@/lib/admin/panel-href'
+import { startNavigation } from './navigation-progress'
 import { Sheet } from './ui'
 
 /** Enlaces a paneles que conservan la vista actual del calendario. */
@@ -14,16 +16,23 @@ export function usePanelLinks() {
   }
 }
 
-/** Panel superpuesto al calendario. Cerrarlo vuelve al calendario tal cual estaba. */
+/**
+ * Panel superpuesto al calendario. Cerrarlo vuelve al calendario tal cual estaba:
+ * se cierra al momento, sin esperar a que el servidor devuelva la página.
+ */
 export function PanelSheet({ title, description, children }: { title: string; description?: React.ReactNode; children: React.ReactNode }) {
   const router = useRouter()
   const sp = useSearchParams()
+  const [closed, setClosed] = useState(false)
   return (
     <Sheet
-      open
+      open={!closed}
       wide
       onOpenChange={(open) => {
-        if (!open) router.push(calendarHref(sp), { scroll: false })
+        if (open) return
+        setClosed(true)
+        startNavigation()
+        router.push(calendarHref(sp), { scroll: false })
       }}
       title={title}
       description={description}

@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { Settings, Users, Wallet, WifiOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { PanelKey } from '@/lib/admin/panel-href'
+import { NavigationProgress } from './navigation-progress'
 import { usePanelLinks } from './panel-sheet'
 
 const NAV: { key: PanelKey; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -38,6 +39,7 @@ export function AdminShell({ children, workspaceName }: { children: React.ReactN
 
   return (
     <div className='min-h-screen'>
+      <NavigationProgress />
       <header className='sticky top-0 z-30 border-b bg-white/95 backdrop-blur'>
         <div className='mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:px-6'>
           <Link href={links.calendar()} scroll={false} className='flex min-w-0 items-center gap-2' aria-label='Calendario'>

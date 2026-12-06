@@ -5,6 +5,7 @@ import { UserRound } from 'lucide-react'
 import { calendarHref } from '@/lib/admin/panel-href'
 import type { TeacherOption } from '@/lib/admin/roles'
 import { cn } from '@/lib/utils'
+import { startNavigation } from './navigation-progress'
 
 /** Cuenta maestra y gerencia: ver el calendario de todos o de un profesor. */
 export function TeacherFilter({ teachers, current }: { teachers: TeacherOption[]; current: string | null }) {
@@ -22,7 +23,10 @@ export function TeacherFilter({ teachers, current }: { teachers: TeacherOption[]
       <span className='sr-only'>Profesor</span>
       <select
         value={current ?? ''}
-        onChange={(e) => router.push(calendarHref(params, { prof: e.target.value || null }), { scroll: false })}
+        onChange={(e) => {
+          startNavigation()
+          router.push(calendarHref(params, { prof: e.target.value || null }), { scroll: false })
+        }}
         className='bg-transparent outline-none'
       >
         <option value=''>Todos los profesores</option>
