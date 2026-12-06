@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase/server'
 import { MfaForm } from './mfa-form'
 
 export const metadata: Metadata = { title: 'Verificación' }
+// Depende de la sesión: nunca se genera estática.
+export const dynamic = 'force-dynamic'
 
 export default async function VerifyPage() {
   const supabase = await createClient()
