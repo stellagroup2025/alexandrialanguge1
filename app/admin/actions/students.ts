@@ -187,3 +187,70 @@ export async function eraseStudentDataAction(input: { id: string; confirm: strin
     return error ? fail(error) : { ok: true }
   })
 }
+
+const PER_CLASS = ['per_lesson', 'monthly_settlement'] as const
+
+const billingSchema = z.object({
+  id: uuid,
+  billingMode: z.enum(['per_lesson', 'monthly_settlement', 'monthly_fixed', 'package']),
+  preferredPaymentMethod: z.enum(['bizum', 'cash', 'transfer', 'card', 'other']).nullable(),
+  defaultPriceCents: cents,
+  monthlyFeeCents: cents.optional().nullable(),
+})
+
+/**
+ * Cobros → «Cómo paga cada alumno»: cambia modalidad, método habitual y tarifa
+ * sin abrir la ficha. Si la tarifa cambia (o pasa a pagar por clase), se aplica
+ * también a sus próximas clases sin finalizar y a sus horarios.
+ */
+export async function setStudentBillingAction(input: z.input<typeof billingSchema>) {
+  return runAction(billingSchema, input, async (ctx, d) => {
+    if (d.billingMode === 'monthly_fixed' && !d.monthlyFeeCents) {
+      return { ok: false as const, error: 'Indica el importe de la mensualidad.' }
+    }
+    const { data: before, error: readError } = await ctx.supabase
+      .from('students')
+      .select('default_price_cents, billing_mode')
+      .eq('id', d.id)
+      .eq('workspace_id', ctx.workspaceId)
+      .maybeSingle()
+    if (readError) return fail(readError)
+    if (!before) return { ok: false as const, error: 'No se encuentra el alumno.' }
+
+    const { error } = await ctx.supabase
+      .from('students')
+      .update({
+        billing_mode: d.billingMode,
+        monthly_fee_cents: d.billingMode === 'monthly_fixed' ? (d.monthlyFeeCents ?? null) : null,
+        preferred_payment_method: d.preferredPaymentMethod,
+        default_price_cents: d.defaultPriceCents,
+      })
+      .eq('id', d.id)
+      .eq('workspace_id', ctx.workspaceId)
+    if (error) return fail(error)
+
+    const perClass = (PER_CLASS as readonly string[]).includes(d.billingMode)
+    const becamePerClass = perClass && !(PER_CLASS as readonly string[]).includes(before.billing_mode)
+    let lessons = 0
+    if (perClass && (before.default_price_cents !== d.defaultPriceCents || becamePerClass)) {
+      const rules = await ctx.supabase
+        .from('recurrence_rules')
+        .update({ price_cents: d.defaultPriceCents })
+        .eq('student_id', d.id)
+        .eq('workspace_id', ctx.workspaceId)
+        .eq('active', true)
+      if (rules.error) return fail(rules.error)
+      const upd = await ctx.supabase
+        .from('lessons')
+        .update({ price_cents: d.defaultPriceCents })
+        .eq('student_id', d.id)
+        .eq('workspace_id', ctx.workspaceId)
+        .eq('status', 'scheduled')
+        .gte('starts_at', new Date().toISOString())
+        .select('id')
+      if (upd.error) return fail(upd.error)
+      lessons = upd.data?.length ?? 0
+    }
+    return { ok: true as const, lessons }
+  })
+}

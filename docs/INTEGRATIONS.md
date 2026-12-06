@@ -168,6 +168,11 @@ mensaje ya escrito y el detalle de lo pendiente (`{detalle}`, `loadDunning` en
 `lib/admin/queries.ts`); la profesora lo abre en WhatsApp o Gmail y lo envía ella. Al finalizar una
 clase cobrada en el momento o registrar un pago se ofrece la «Confirmación de cobro».
 
+En Cobros → «Cómo paga cada alumno» se cambia modalidad, método habitual y tarifa (o mensualidad) de
+todos los alumnos activos sin abrir sus fichas; cada cambio se guarda solo
+(`setStudentBillingAction`). Si cambia la tarifa, o el alumno pasa a pagar por clase, se aplica
+también a sus horarios y a sus próximas clases sin finalizar.
+
 ## Bizum y transferencias (manual)
 
 Se registran a mano. **No hay detección automática**: requeriría una integración bancaria
