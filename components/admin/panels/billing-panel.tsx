@@ -6,6 +6,7 @@ import { formatCents } from '@/lib/admin/money'
 import { addDays, formatDateNumeric, formatDateTime, localRangeUtc, startOfMonth, todayIso } from '@/lib/admin/dates'
 import { resolvePeriod } from '@/lib/admin/periods'
 import { panelHref, studentHref } from '@/lib/admin/panel-href'
+import { BillingSetup, type BillingRow } from '@/components/admin/billing-setup'
 import { DebtActions, DunningButton, GenerateMonthlyButton, type Debtor } from '@/components/admin/billing-widgets'
 import { loadDunning } from '@/lib/admin/queries'
 import { reminderAge } from '@/lib/admin/dunning'
@@ -40,7 +41,7 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
   const period = resolvePeriod(sp.p ?? 'mes', sp.from, sp.to, today)
   const range = localRangeUtc(period.from, period.to, tz)
 
-  const [summaryRes, balances, payments, monthlyStudents, monthlyCharges] = await Promise.all([
+  const [summaryRes, balances, payments, monthlyStudents, monthlyCharges, activeStudents] = await Promise.all([
     ctx.supabase.rpc('financial_summary', { p_workspace_id: ctx.workspaceId, p_from: range.from, p_to: range.to }),
     ctx.supabase.from('student_balances').select('student_id, balance_cents, open_cents, overdue_cents').eq('workspace_id', ctx.workspaceId).gt('balance_cents', 0),
     ctx.supabase
@@ -59,7 +60,22 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
       .eq('kind', 'monthly_fee')
       .eq('period_month', startOfMonth(today))
       .is('voided_at', null),
+    ctx.supabase
+      .from('students')
+      .select('id, first_name, last_name, billing_mode, preferred_payment_method, default_price_cents, monthly_fee_cents')
+      .eq('workspace_id', ctx.workspaceId)
+      .eq('status', 'active')
+      .order('first_name'),
   ])
+  if (activeStudents.error) throw activeStudents.error
+  const billingRows: BillingRow[] = (activeStudents.data ?? []).map((st) => ({
+    id: st.id,
+    name: studentName(st),
+    billingMode: st.billing_mode,
+    preferredPaymentMethod: st.preferred_payment_method,
+    defaultPriceCents: st.default_price_cents,
+    monthlyFeeCents: st.monthly_fee_cents,
+  }))
 
   const s = (summaryRes.data ?? {}) as Partial<Summary>
   const debtors = (balances.data ?? []).sort((a, b) => (b.balance_cents ?? 0) - (a.balance_cents ?? 0))
@@ -164,6 +180,15 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
           </ul>
         )}
       </Section>
+
+      {billingRows.length > 0 && (
+        <Section title='Cómo paga cada alumno' className='mt-2'>
+          <p className='mb-2 text-xs text-muted-foreground'>
+            Se guarda al cambiarlo. Al finalizar una clase ya viene marcada la opción que corresponde a cada alumno.
+          </p>
+          <BillingSetup rows={billingRows} />
+        </Section>
+      )}
 
       <Section title='Cobrado por método' className='mt-2'>
         {Object.keys(s.by_method ?? {}).length === 0 ? (

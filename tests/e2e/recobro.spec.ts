@@ -16,7 +16,7 @@ test('recobro: quien debe sale en Cobros y se le reclama con el detalle de lo pe
 
   await page.goto('/admin?panel=cobros')
   const cobros = page.getByRole('dialog', { name: 'Cobros' })
-  const ana = cobros.getByRole('listitem').filter({ hasText: 'Ana Ejemplo' })
+  const ana = cobros.getByRole('listitem').filter({ hasText: 'Ana Ejemplo' }).filter({ hasText: /reclam/i })
   await expect(ana.getByText('Sin reclamar')).toBeVisible()
 
   await cobros.getByRole('button', { name: /^Reclamar a todos \(\d+\)$/ }).click()
