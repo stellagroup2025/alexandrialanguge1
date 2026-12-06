@@ -19,6 +19,7 @@ export function DebtActions({
     id: string
     first_name: string
     phone: string | null
+    email?: string | null
     balance_cents: number
     preferred_payment_method: PaymentMethod | null
   }

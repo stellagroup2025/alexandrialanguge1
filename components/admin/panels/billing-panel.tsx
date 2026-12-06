@@ -63,8 +63,8 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
   const debtors = (balances.data ?? []).sort((a, b) => (b.balance_cents ?? 0) - (a.balance_cents ?? 0))
   const debtorIds = debtors.map((d) => d.student_id as string)
   const { data: debtorStudents } = debtorIds.length
-    ? await ctx.supabase.from('students').select('id, first_name, last_name, phone, preferred_payment_method').in('id', debtorIds)
-    : { data: [] as { id: string; first_name: string; last_name: string; phone: string | null; preferred_payment_method: PaymentMethod | null }[] }
+    ? await ctx.supabase.from('students').select('id, first_name, last_name, phone, email, preferred_payment_method').in('id', debtorIds)
+    : { data: [] as { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_payment_method: PaymentMethod | null }[] }
   const studentById = new Map((debtorStudents ?? []).map((x) => [x.id, x]))
   const totalPending = debtors.reduce((a, d) => a + (d.open_cents ?? 0), 0)
   const totalOverdue = debtors.reduce((a, d) => a + (d.overdue_cents ?? 0), 0)

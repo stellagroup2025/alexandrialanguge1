@@ -26,7 +26,8 @@ export async function createSeries(
     priceCents: number
     lessonType: string
   },
-): Promise<SaveLessonResult> {
+  opts: { checkOverlaps?: boolean } = {},
+): Promise<SaveLessonResult & { ruleId?: string }> {
   const interval = s.freq === 'weekly' ? 1 : s.freq === 'biweekly' ? 2 : s.intervalWeeks
   const { data: rule, error } = await ctx.supabase
     .from('recurrence_rules')
@@ -55,6 +56,8 @@ export async function createSeries(
   })
   if (e2) return fail(e2)
 
+  if (opts.checkOverlaps === false) return { ok: true, created: created ?? 0, ruleId: rule.id }
+
   // Aviso de solapes en las clases generadas.
   const { data: mine } = await ctx.supabase.from('lessons').select('id, starts_at, ends_at').eq('series_id', rule.id)
   const overlaps: { name: string; time: string }[] = []
@@ -70,6 +73,6 @@ export async function createSeries(
       .limit(1)
     if (o?.length) overlaps.push({ name: o[0].students?.first_name ?? '', time: o[0].starts_at })
   }
-  return { ok: true, created: created ?? 0, overlaps }
+  return { ok: true, created: created ?? 0, overlaps, ruleId: rule.id }
 }
 

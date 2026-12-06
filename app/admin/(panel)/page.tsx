@@ -9,6 +9,7 @@ import { ensureSeriesHorizon, loadAdminData, loadLessons, loadPackageRemaining, 
 import { AdminDataProvider } from '@/components/admin/admin-data'
 import { Calendar, type CalendarView } from '@/components/admin/calendar'
 import { BillingPanel } from '@/components/admin/panels/billing-panel'
+import { ImportPanel } from '@/components/admin/panels/import-panel'
 import { LeadsPanel } from '@/components/admin/panels/leads-panel'
 import { PendingPanel } from '@/components/admin/panels/pending-panel'
 import { SettingsPanel } from '@/components/admin/panels/settings-panel'
@@ -104,6 +105,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   else if (sp.panel === 'ajustes') panel = <SettingsPanel ctx={ctx} flash={{ video: sp.video, msg: sp.video_msg }} />
   else if (sp.panel === 'pendientes') panel = <PendingPanel ctx={ctx} />
   else if (sp.panel === 'contactos' && ctx.seesAll) panel = <LeadsPanel ctx={ctx} sp={sp} />
+  else if (sp.panel === 'importar') panel = <ImportPanel />
 
   const newLeadsCount = newLeads.count ?? 0
 

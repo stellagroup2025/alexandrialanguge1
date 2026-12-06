@@ -27,6 +27,7 @@ export type LessonView = {
     first_name: string
     last_name: string
     phone: string | null
+    email: string | null
     meeting_url: string | null
     meeting_provider: VideoProvider | null
     billing_mode: BillingMode
@@ -38,7 +39,7 @@ export type LessonView = {
 }
 
 const LESSON_SELECT =
-  'id, starts_at, ends_at, duration_min, price_cents, lesson_type, status, confirmation_status, billing, notes, meeting_url, series_id, student_id, students(id, first_name, last_name, phone, meeting_url, meeting_provider, billing_mode, preferred_payment_method)'
+  'id, starts_at, ends_at, duration_min, price_cents, lesson_type, status, confirmation_status, billing, notes, meeting_url, series_id, student_id, students(id, first_name, last_name, phone, email, meeting_url, meeting_provider, billing_mode, preferred_payment_method)'
 
 /** Clases en un rango, enriquecidas con estado de cobro, saldo y bono del alumno. */
 export async function loadLessons(
@@ -95,6 +96,7 @@ type RawLesson = {
     first_name: string
     last_name: string
     phone: string | null
+    email: string | null
     meeting_url: string | null
     meeting_provider: VideoProvider | null
     billing_mode: BillingMode

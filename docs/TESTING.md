@@ -4,9 +4,9 @@
 
 | Tipo | Comando | Resultado |
 | --- | --- | --- |
-| Unitarias (Vitest) | `npm test` | 84/84 |
+| Unitarias (Vitest) | `npm test` | 98/98 |
 | Base de datos (pgTAP) | `npm run test:db` | 137/137 |
-| Extremo a extremo (Playwright) | `npm run test:e2e` | 23/23 |
+| Extremo a extremo (Playwright) | `npm run test:e2e` | 24/24 |
 | Tipos | `npm run typecheck` | Sólo fallan 6 errores previos en `components/loading-indicator.tsx` (no usado) |
 | Lint del panel | `npm run lint:panel` | Sin errores ni avisos |
 | Lint completo | `npm run lint` | 17 errores y 4 avisos, todos en archivos públicos previos |
@@ -36,6 +36,11 @@ del HTML (metadatos en streaming); es normal.
   cuerpo cambiados, más de 5 min), reto de validación, lectura de entradas/salidas y anfitriona;
   participantes de Meet; minutos de asistencia (solapes, ventana ±30 min, anfitriona excluida,
   «No se conectó» sólo con datos de toda la clase).
+- `calendar-import.test.ts`: lectura de un `.ics` como el de Google (líneas partidas, escapes,
+  alarmas, zonas, UTC, días enteros); nombre del alumno a partir del título; series semanales y
+  quincenales (desde la próxima clase, sin perder la semana; `COUNT` y `UNTIL`), clases quitadas
+  (`EXDATE`) y movidas (`RECURRENCE-ID`), email del invitado y enlace de Zoom; qué no se importa.
+- `email.test.ts`: enlaces de Gmail y `mailto:` con asunto y texto codificados.
 
 ## Base de datos — `supabase/tests/*.sql`
 
