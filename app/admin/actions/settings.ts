@@ -149,8 +149,11 @@ export async function logMessageAction(input: {
   lessonId?: string | null
   templateKey?: string | null
   body: string
+  /** Por dónde se abrió: WhatsApp (por defecto) o email. */
+  channel?: 'whatsapp_link' | 'email_link'
 }) {
   const schema = z.object({
+    channel: z.enum(['whatsapp_link', 'email_link']).optional(),
     studentId: uuid.optional().nullable(),
     lessonId: uuid.optional().nullable(),
     templateKey: z.string().max(40).optional().nullable(),
@@ -165,6 +168,7 @@ export async function logMessageAction(input: {
         lesson_id: d.lessonId ?? null,
         template_key: d.templateKey ?? null,
         body: d.body,
+        channel: d.channel ?? 'whatsapp_link',
         status: 'opened',
       })
       .select('id')

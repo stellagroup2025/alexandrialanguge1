@@ -5,7 +5,7 @@ import { BILLING_MODE_LABEL, PAYMENT_METHOD_LABEL, STUDENT_STATUS_LABEL, WEEKDAY
 import { formatCents } from '@/lib/admin/money'
 import { addDays, formatDateNumeric, formatDateTime, formatDayLong, formatTime, todayIso, zonedParts } from '@/lib/admin/dates'
 import { lessonPaymentState, lessonStatusState } from '@/lib/admin/lesson-logic'
-import { loadLessons, loadTeam } from '@/lib/admin/queries'
+import { loadDunning, loadLessons, loadTeam } from '@/lib/admin/queries'
 import { uuidRegex } from '@/lib/admin/ids'
 import { LessonCard } from '@/components/admin/lesson-card'
 import { PanelSheet } from '@/components/admin/panel-sheet'
@@ -14,6 +14,18 @@ import { StudentRoom } from '@/components/admin/video-settings'
 import { loadVideoStatus } from '@/lib/integrations/service'
 import { EndSeriesButton, VoidButton } from '@/components/admin/void-button'
 import { EmptyState, Kpi, Section, StatusPill } from '@/components/admin/ui'
+
+/** Nombres de las plantillas de serie, para el historial de mensajes. */
+const TEMPLATE_LABEL: Record<string, string> = {
+  reminder: 'Recordatorio de clase',
+  confirmation: 'Confirmación de clase',
+  reschedule: 'Cambio de horario',
+  cancellation: 'Cancelación',
+  payment_pending: 'Pago pendiente',
+  payment_received: 'Confirmación de cobro',
+  monthly_summary: 'Resumen mensual',
+  package_low: 'Bono próximo a agotarse',
+}
 
 /** Todo sobre un alumno, en un panel encima del calendario. */
 export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string }) {
@@ -50,7 +62,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
       .limit(60),
     ctx.supabase.from('recurrence_rules').select('*').eq('student_id', id).eq('active', true).order('created_at'),
     ctx.supabase.from('packages').select('id, name, sessions, price_cents, valid_days').eq('workspace_id', ctx.workspaceId).eq('active', true),
-    ctx.supabase.from('message_logs').select('id, template_key, status, created_at').eq('student_id', id).order('created_at', { ascending: false }).limit(5),
+    ctx.supabase.from('message_logs').select('id, template_key, channel, status, created_at').eq('student_id', id).order('created_at', { ascending: false }).limit(5),
     loadVideoStatus(ctx),
   ])
 
@@ -94,6 +106,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
   const waVars = {
     nombre: s.first_name,
     saldo: formatCents(Math.max(0, balanceCents)),
+    detalle: (await loadDunning(ctx, [s.id])).get(s.id)?.detalle,
     importe: formatCents(s.default_price_cents),
     sesiones: String(packageRemaining),
     clases: String(lessonsThisMonth),
@@ -292,11 +305,12 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
       </Section>
 
       {(messages.data ?? []).length > 0 && (
-        <Section title='Últimos WhatsApp' className='mt-2'>
+        <Section title='Últimos mensajes' className='mt-2'>
           <ul className='text-sm text-muted-foreground space-y-1'>
             {(messages.data ?? []).map((m) => (
               <li key={m.id}>
-                {formatDateTime(m.created_at, tz)} · {m.template_key ?? 'mensaje libre'} ·{' '}
+                {formatDateTime(m.created_at, tz)} · {m.channel === 'email_link' ? 'Email' : 'WhatsApp'} ·{' '}
+                {(m.template_key && TEMPLATE_LABEL[m.template_key]) ?? m.template_key ?? 'mensaje libre'} ·{' '}
                 {m.status === 'sent' ? 'enviado' : 'abierto (sin confirmar envío)'}
               </li>
             ))}
