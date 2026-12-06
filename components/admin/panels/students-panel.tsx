@@ -11,7 +11,7 @@ export async function StudentsPanel({ ctx, sp }: { ctx: AdminContext; sp: Record
   const { t } = await getI18n()
   const { data: students } = await ctx.supabase
     .from('students')
-    .select('id, first_name, last_name, phone, level, billing_mode, status')
+    .select('id, first_name, last_name, phone, level, billing_mode, status, color')
     .eq('workspace_id', ctx.workspaceId)
     .order('first_name')
   const ids = (students ?? []).map((s) => s.id)

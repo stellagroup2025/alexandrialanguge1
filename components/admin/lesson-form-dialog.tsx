@@ -21,6 +21,7 @@ export type StudentOption = {
   default_duration_min: number
   meeting_url?: string | null
   email?: string | null
+  color?: string | null
 }
 
 export type LessonFormInitial = {

@@ -1,5 +1,6 @@
 'use client'
 
+import { studentBlockClass } from './student-color'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { ChevronRight, Search } from 'lucide-react'
@@ -20,6 +21,7 @@ type Row = {
   level: string | null
   billing_mode: BillingMode
   status: StudentStatus
+  color: string | null
   balance_cents: number
   overdue_cents: number
   next_at: string | null
@@ -121,7 +123,7 @@ export function StudentsList({
               <li key={s.id}>
                 <Link href={links.student(s.id)} scroll={false} className={cn('flex items-center gap-3 px-3 py-2.5 hover:bg-accent/50 min-h-[60px] md:px-4', COLS)}>
                   <div className='flex min-w-0 flex-1 items-center gap-3'>
-                    <div className='h-9 w-9 shrink-0 rounded-full bg-secondary flex items-center justify-center font-semibold text-sm'>
+                    <div className={cn('h-9 w-9 shrink-0 rounded-full border flex items-center justify-center font-semibold text-sm', studentBlockClass(s))}>
                       {s.first_name.slice(0, 1)}
                       {s.last_name.slice(0, 1)}
                     </div>

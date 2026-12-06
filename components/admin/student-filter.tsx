@@ -1,5 +1,6 @@
 'use client'
 
+import { StudentDot } from './student-color'
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ChevronDown, Search, Users } from 'lucide-react'
@@ -74,6 +75,7 @@ export function StudentFilter({ students, selected }: { students: Option[]; sele
                   onChange={(e) => go(e.target.checked ? [...current, s.id] : current.filter((id) => id !== s.id))}
                   className='accent-[hsl(var(--primary))]'
                 />
+                <StudentDot student={s} />
                 {name(s)}
               </label>
             </li>

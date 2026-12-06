@@ -1070,6 +1070,7 @@ export type Database = {
         Row: {
           archived_at: string | null
           billing_mode: Database["public"]["Enums"]["billing_mode"]
+          color: string | null
           created_at: string
           default_duration_min: number
           default_price_cents: number
@@ -1100,6 +1101,7 @@ export type Database = {
         Insert: {
           archived_at?: string | null
           billing_mode?: Database["public"]["Enums"]["billing_mode"]
+          color?: string | null
           created_at?: string
           default_duration_min?: number
           default_price_cents?: number
@@ -1132,6 +1134,7 @@ export type Database = {
         Update: {
           archived_at?: string | null
           billing_mode?: Database["public"]["Enums"]["billing_mode"]
+          color?: string | null
           created_at?: string
           default_duration_min?: number
           default_price_cents?: number
