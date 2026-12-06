@@ -10,8 +10,13 @@
 | Tipos | `npm run typecheck` | Sólo fallan 6 errores previos en `components/loading-indicator.tsx` (no usado) |
 | Lint del panel | `npm run lint:panel` | Sin errores ni avisos |
 | Lint completo | `npm run lint` | 17 errores y 4 avisos, todos en archivos públicos previos |
-| Build | `npm run build` | Correcto |
+| Build | `npm run build` | Correcto (Next.js 15.5.29) |
 | Regresión web pública | Comparación de HTML (ver abajo) | Título, texto, metadatos y enlaces idénticos |
+
+Tras actualizar Next.js a 15.5.29 se comparó el HTML del build de producción con el de `main`
+(15.2.4): `/`, `/about` y `/cursos` idénticos; `/contacto` sólo con el campo anti-bots y el aviso
+de privacidad. En desarrollo (no en producción) Next 15.5 envía el título y los metadatos al final
+del HTML (metadatos en streaming); es normal.
 
 ## Unitarias — `tests/unit`
 

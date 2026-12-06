@@ -114,6 +114,26 @@ secreto y la protección no depende de ocultarlo.
   panel lo avisa con un banner; las operaciones que se intenten fallan con un mensaje de error y no
   se guardan (no hay cola offline).
 
+## Dependencias
+
+Revisión con `npm audit` el 6 de diciembre de 2026. La web (también la pública de `main`) usaba
+Next.js **15.2.4**, con vulnerabilidades publicadas: una **crítica de ejecución remota de código sin
+autenticar** en React Server Components (GHSA-9qr9-h5gf-34mp, afecta a cualquier app con App
+Router), saltos del middleware, SSRF y denegación de servicio. Se actualizó a **15.5.29** (última de
+la serie 15) en esta rama y en la rama `fix/next-seguridad` (sólo ese cambio, desde `main`), y se
+aplicó `npm audit fix`.
+
+Lo que queda tras la actualización, ninguno se ejecuta al servir la web:
+
+| Paquete | Por qué no es urgente |
+| --- | --- |
+| `vitest` / `tinypool` (crítico) | Sólo para ejecutar pruebas en local. Arreglo: vitest 5 (cambio de versión mayor) |
+| `postcss` dentro de `next`, `glob`, `minimatch`, `sucrase` | Herramientas de compilación: requieren controlar los archivos del proyecto. Se irán con Next 16 / Tailwind 4 |
+| `zod` (alto) | Memoria con colecciones enormes; Next limita el cuerpo de las acciones a 1 MB y los esquemas limitan longitudes. Arreglo: zod 4 (migración) |
+
+Repetir `npm audit` antes de cada despliegue y actualizar Next dentro de la serie 15 cuando salga
+un aviso (`npm install next@15 eslint-config-next@15`).
+
 ## Auditoría
 
 `audit_logs` registra altas/cambios de alumnos, clases y ajustes (trigger) y todas las operaciones
