@@ -105,3 +105,24 @@ body {
     /* ❌ h-full eliminado */
   }
 }
+
+/*
+ * iPhone/iPad, sólo web pública (el panel no): la bajada ocurre dentro de
+ * `.web-scroll` y la ventana del navegador no se mueve. Así Chrome no puede
+ * bajar más allá del footer tras usar el teclado. `data-ios` lo pone el
+ * script de app/layout.tsx antes de pintar.
+ */
+html[data-ios]:not(:has(.admin-root)),
+html[data-ios]:not(:has(.admin-root)) body {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+html[data-ios]:not(:has(.admin-root)) .web-scroll {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: none;
+}

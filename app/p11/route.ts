@@ -1,8 +1,0 @@
-// Página de prueba temporal (HTML puro) para buscar un remedio a un fallo de Chrome en iPhone.
-const HTML = "<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"robots\" content=\"noindex, nofollow\">\n<title>Prueba 11</title>\n<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif}section{height:700px;display:flex;align-items:center;justify-content:center;font-size:28px;color:#333}section:nth-child(odd){background:#f2e9e9}section:nth-child(even){background:#fff}footer{background:#1e1e1e;color:#fff;padding:48px 16px;text-align:center;font-size:20px}h1{margin:0;padding:24px 16px;font-size:22px;background:#d46a6a;color:#fff;text-align:center}#lectura{display:block;margin-top:16px;font:14px/1.4 ui-monospace,monospace;color:#9f9}html,body{height:100%;overflow:hidden}#sc{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch}</style>\n</head>\n<body>\n<div id='sc'><h1>PRUEBA 11: remedio D: bajada dentro de la página</h1>\n<main><section>Prueba 11 · bloque 1</section><section>Prueba 11 · bloque 2</section><section>Prueba 11 · bloque 3</section><section>Prueba 11 · bloque 4</section><section>Prueba 11 · bloque 5</section><section>Prueba 11 · bloque 6</section><section>Prueba 11 · bloque 7</section><section>Prueba 11 · bloque 8</section></main>\n<footer>FIN DE LA PRUEBA 11<br>Si puedes bajar más allá de aquí, esta prueba FALLA<span id=\"lectura\"></span></footer>\n</div><script></script>\n</body>\n</html>\n"
-
-export function GET() {
-  return new Response(HTML, {
-    headers: { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex, nofollow', 'cache-control': 'no-store' },
-  })
-}
