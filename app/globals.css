@@ -99,18 +99,8 @@ body {
     /* @apply h-full; eliminado */
   }
 
-  /*
-   * Safari y Chrome de iPhone (iOS 26+) dejan ver o bajar un trozo por debajo
-   * del final de la página. Ese trozo enseña el fondo de <html>: se pinta del
-   * color del footer para que parezca su continuación y no un hueco blanco.
-   * El contenido sigue sobre blanco porque <body> tiene su propio fondo.
-   */
-  html:not(:has(.admin-root)) {
-    background-color: #1e1e1e;
-  }
-
   body {
-    @apply min-h-screen bg-background;
+    @apply min-h-screen;
     overflow-x: clip;
     /* ❌ h-full eliminado */
   }
