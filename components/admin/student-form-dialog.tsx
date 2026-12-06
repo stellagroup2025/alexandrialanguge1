@@ -13,6 +13,7 @@ import { isoWeekday, todayIso } from '@/lib/admin/dates'
 import { Field, MoneyInput, NativeSelect, Sheet } from './ui'
 import { WeekdayPicker } from './lesson-form-dialog'
 import { useServerAction } from './use-server-action'
+import { startNavigation } from './navigation-progress'
 import { usePanelLinks } from './panel-sheet'
 import { useAdminData } from './admin-data'
 
@@ -154,7 +155,10 @@ export function StudentFormDialog({
     }
     if (!isEdit && onCreated && 'id' in r && r.id) await onCreated(r.id as string)
     onOpenChange(false)
-    if (!isEdit && !stayAfterCreate && 'id' in r && r.id) router.push(links.student(r.id as string), { scroll: false })
+    if (!isEdit && !stayAfterCreate && 'id' in r && r.id) {
+      startNavigation()
+      router.push(links.student(r.id as string), { scroll: false })
+    }
   }
 
   return (
