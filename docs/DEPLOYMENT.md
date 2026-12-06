@@ -32,9 +32,9 @@
 ## Pasos
 
 ```bash
-# 1. Enlazar el proyecto y aplicar migraciones (no ejecuta el seed)
-supabase link --project-ref <ref>
-supabase db push
+# 1. Aplicar migraciones (no ejecuta el seed). Pide la contraseña de la base de datos sin
+#    mostrarla. Host: Supabase → Connect → Direct → Session pooler.
+bash scripts/db-push-produccion.sh <ref> aws-0-eu-central-1.pooler.supabase.com
 
 # 2. Crear la cuenta de la profesora (en tu equipo; pide la contraseña por teclado)
 SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<clave> \
