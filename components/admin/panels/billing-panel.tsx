@@ -1,9 +1,10 @@
 import Link from 'next/link'
 import { ChevronDown, Download } from 'lucide-react'
 import type { AdminContext } from '@/lib/admin/context'
-import { PAYMENT_METHOD_LABEL, studentName, type PaymentMethod } from '@/lib/admin/labels'
+import { BILLING_MODE_LABEL, PAYMENT_METHOD_LABEL, studentName, type PaymentMethod } from '@/lib/admin/labels'
 import { formatCents } from '@/lib/admin/money'
-import { addDays, formatDateNumeric, formatDateTime, localRangeUtc, startOfMonth, todayIso } from '@/lib/admin/dates'
+import { addDays, dayRangeUtc, formatDateNumeric, formatDateTime, localRangeUtc, startOfMonth, todayIso } from '@/lib/admin/dates'
+import { lessonsSummary, sortBillingRows, type StudentBillingState } from '@/lib/admin/student-billing'
 import { resolvePeriod } from '@/lib/admin/periods'
 import { panelHref, studentHref } from '@/lib/admin/panel-href'
 import { BillingSetup, type BillingRow } from '@/components/admin/billing-setup'
@@ -41,9 +42,10 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
   const period = resolvePeriod(sp.p ?? 'mes', sp.from, sp.to, today)
   const range = localRangeUtc(period.from, period.to, tz)
 
-  const [summaryRes, balances, payments, monthlyStudents, monthlyCharges, activeStudents] = await Promise.all([
+  const nowIso = new Date().toISOString()
+  const [summaryRes, balances, payments, monthlyStudents, monthlyCharges, activeStudents, periodLessons, staleLessons] = await Promise.all([
     ctx.supabase.rpc('financial_summary', { p_workspace_id: ctx.workspaceId, p_from: range.from, p_to: range.to }),
-    ctx.supabase.from('student_balances').select('student_id, balance_cents, open_cents, overdue_cents').eq('workspace_id', ctx.workspaceId).gt('balance_cents', 0),
+    ctx.supabase.from('student_balances').select('student_id, balance_cents, open_cents, overdue_cents, credit_cents').eq('workspace_id', ctx.workspaceId),
     ctx.supabase
       .from('payments')
       .select('id, amount_cents, method, received_at, notes, voided_at, students(id, first_name, last_name)')
@@ -62,40 +64,98 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
       .is('voided_at', null),
     ctx.supabase
       .from('students')
-      .select('id, first_name, last_name, billing_mode, preferred_payment_method, default_price_cents, monthly_fee_cents')
+      .select('id, first_name, last_name, phone, email, status, billing_mode, preferred_payment_method, default_price_cents, monthly_fee_cents')
       .eq('workspace_id', ctx.workspaceId)
-      .eq('status', 'active')
+      .neq('status', 'archived')
       .order('first_name'),
+    ctx.supabase
+      .from('lessons')
+      .select('student_id, status, ends_at')
+      .eq('workspace_id', ctx.workspaceId)
+      .in('status', ['scheduled', 'completed'])
+      .gte('starts_at', range.from)
+      .lt('starts_at', range.to)
+      .limit(5000),
+    // Como el aviso «sin finalizar» del calendario: clases pasadas de los últimos 60 días.
+    ctx.supabase
+      .from('lessons')
+      .select('student_id, price_cents')
+      .eq('workspace_id', ctx.workspaceId)
+      .eq('status', 'scheduled')
+      .lt('ends_at', nowIso)
+      .gte('starts_at', dayRangeUtc(addDays(today, -60), tz).from)
+      .limit(2000),
   ])
-  if (activeStudents.error) throw activeStudents.error
-  const billingRows: BillingRow[] = (activeStudents.data ?? []).map((st) => ({
-    id: st.id,
-    name: studentName(st),
-    billingMode: st.billing_mode,
-    preferredPaymentMethod: st.preferred_payment_method,
-    defaultPriceCents: st.default_price_cents,
-    monthlyFeeCents: st.monthly_fee_cents,
-  }))
+  for (const r of [balances, activeStudents, periodLessons, staleLessons]) if (r.error) throw r.error
+  const students = activeStudents.data ?? []
+  const billingRows: BillingRow[] = students
+    .filter((st) => st.status === 'active')
+    .map((st) => ({
+      id: st.id,
+      name: studentName(st),
+      billingMode: st.billing_mode,
+      preferredPaymentMethod: st.preferred_payment_method,
+      defaultPriceCents: st.default_price_cents,
+      monthlyFeeCents: st.monthly_fee_cents,
+    }))
 
   const s = (summaryRes.data ?? {}) as Partial<Summary>
-  const debtors = (balances.data ?? []).sort((a, b) => (b.balance_cents ?? 0) - (a.balance_cents ?? 0))
+  const balanceBy = new Map((balances.data ?? []).map((b) => [b.student_id as string, b]))
+  const debtors = (balances.data ?? []).filter((b) => (b.balance_cents ?? 0) > 0)
   const debtorIds = debtors.map((d) => d.student_id as string)
-  const { data: debtorStudents } = debtorIds.length
-    ? await ctx.supabase.from('students').select('id, first_name, last_name, phone, email, preferred_payment_method').in('id', debtorIds)
-    : { data: [] as { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_payment_method: PaymentMethod | null }[] }
-  const studentById = new Map((debtorStudents ?? []).map((x) => [x.id, x]))
+  const studentById = new Map(students.map((x) => [x.id, x]))
   const dunning = await loadDunning(ctx, debtorIds)
-  const debtorList: Debtor[] = debtors.flatMap((d) => {
-    const st = studentById.get(d.student_id as string)
-    if (!st) return []
-    const info = dunning.get(st.id)
-    return [{
-      student: { id: st.id, first_name: st.first_name, last_name: st.last_name, phone: st.phone, email: st.email },
-      balanceCents: d.balance_cents ?? 0,
-      detalle: info?.detalle ?? '',
-      reminded: reminderAge(info?.lastReminderAt, today, tz),
-    }]
-  })
+  const debtorList: Debtor[] = debtors
+    .sort((a, b) => (b.balance_cents ?? 0) - (a.balance_cents ?? 0))
+    .flatMap((d) => {
+      const st = studentById.get(d.student_id as string)
+      if (!st) return []
+      const info = dunning.get(st.id)
+      return [{
+        student: { id: st.id, first_name: st.first_name, last_name: st.last_name, phone: st.phone, email: st.email },
+        balanceCents: d.balance_cents ?? 0,
+        detalle: info?.detalle ?? '',
+        reminded: reminderAge(info?.lastReminderAt, today, tz),
+      }]
+    })
+
+  // Una fila por alumno: activos y, aunque estén en pausa, los que deben o tienen clases.
+  const count = new Map<string, { done: number; upcoming: number; unfinished: number; unfinishedCents: number }>()
+  const bump = (id: string) => count.get(id) ?? count.set(id, { done: 0, upcoming: 0, unfinished: 0, unfinishedCents: 0 }).get(id)!
+  for (const l of periodLessons.data ?? []) {
+    const c = bump(l.student_id as string)
+    if (l.status === 'completed') c.done++
+    else if (l.ends_at >= nowIso) c.upcoming++
+  }
+  for (const l of staleLessons.data ?? []) {
+    const c = bump(l.student_id as string)
+    c.unfinished++
+    c.unfinishedCents += l.price_cents ?? 0
+  }
+  const paidBy = new Map((s.by_student ?? []).map((x) => [x.student_id, x.total]))
+  const perStudent = sortBillingRows(
+    students
+      .filter((st) => st.status === 'active' || (balanceBy.get(st.id)?.balance_cents ?? 0) > 0 || count.has(st.id))
+      .map((st) => {
+        const b = balanceBy.get(st.id)
+        const c = count.get(st.id)
+        return {
+          id: st.id,
+          name: studentName(st),
+          student: st,
+          balanceCents: Math.max(0, b?.balance_cents ?? 0),
+          overdueCents: b?.overdue_cents ?? 0,
+          creditCents: b?.credit_cents ?? 0,
+          unfinished: c?.unfinished ?? 0,
+          unfinishedCents: c?.unfinishedCents ?? 0,
+          done: c?.done ?? 0,
+          upcoming: c?.upcoming ?? 0,
+          paidCents: paidBy.get(st.id) ?? 0,
+        }
+      }),
+  )
+  const unfinishedTotal = perStudent.reduce((a, r) => a + r.unfinished, 0)
+  const unfinishedCentsTotal = perStudent.reduce((a, r) => a + r.unfinishedCents, 0)
   const totalPending = debtors.reduce((a, d) => a + (d.open_cents ?? 0), 0)
   const totalOverdue = debtors.reduce((a, d) => a + (d.overdue_cents ?? 0), 0)
   const hours = Math.round(((s.minutes_taught ?? 0) / 60) * 10) / 10
@@ -103,7 +163,7 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
   const exportHref = `/admin/cobros/exportar?from=${period.from}&to=${addDays(period.to, -1)}`
 
   return (
-    <PanelSheet title='Cobros' description={`Del ${formatDateNumeric(period.from)} al ${formatDateNumeric(addDays(period.to, -1))}`}>
+    <PanelSheet size='xl' title='Cobros' description={`Del ${formatDateNumeric(period.from)} al ${formatDateNumeric(addDays(period.to, -1))}`}>
       <nav aria-label='Periodo' className='flex flex-wrap gap-1'>
         {PERIODS.map((p) => (
           <Link
@@ -141,43 +201,103 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
         </details>
       </nav>
 
-      <div className='grid grid-cols-2 gap-2'>
-        <Kpi label='Cobrado' value={formatCents(s.received_cents ?? 0)} tone='success' hint={s.refunded_cents ? `Devuelto: ${formatCents(s.refunded_cents)}` : undefined} />
-        <Kpi label='Te deben (hoy)' value={formatCents(totalPending)} tone={totalPending > 0 ? 'warning' : undefined} hint={totalOverdue ? `${formatCents(totalOverdue)} vencido` : 'Nada vencido'} />
-        <Kpi label='Clases realizadas' value={String(s.lessons_completed ?? 0)} hint={`${hours} h impartidas`} />
-        <Kpi label='Previsto' value={formatCents(s.expected_cents ?? 0)} hint='Clases programadas del periodo' />
+      <div className='grid grid-cols-2 lg:grid-cols-4 gap-2'>
+        <Kpi label='Cobrado' value={formatCents(s.received_cents ?? 0)} tone='success' hint={s.refunded_cents ? `Devuelto: ${formatCents(s.refunded_cents)}` : 'En el periodo'} />
+        <Kpi label='Te deben (hoy)' value={formatCents(totalPending)} tone={totalOverdue > 0 ? 'danger' : totalPending > 0 ? 'warning' : undefined} hint={totalOverdue ? `${formatCents(totalOverdue)} vencido` : 'Nada vencido'} />
+        <Kpi
+          label='Sin finalizar'
+          value={unfinishedTotal ? `${unfinishedTotal} ${unfinishedTotal === 1 ? 'clase' : 'clases'}` : '0'}
+          tone={unfinishedTotal ? 'warning' : undefined}
+          hint={unfinishedTotal ? `${formatCents(unfinishedCentsTotal)} aún sin apuntar` : 'Todo apuntado'}
+        />
+        <Kpi label='Clases realizadas' value={String(s.lessons_completed ?? 0)} hint={`${hours} h · previsto ${formatCents(s.expected_cents ?? 0)}`} />
       </div>
 
       {(monthlyStudents.count ?? 0) > 0 && <GenerateMonthlyButton month={startOfMonth(today)} missing={missingMonthly} />}
 
-      <Section title='Quién te debe' className='mt-2' actions={<DunningButton debtors={debtorList} />}>
-        {debtors.length === 0 ? (
-          <EmptyState>Nadie tiene pagos pendientes.</EmptyState>
+      <Section
+        title='Por alumno'
+        className='mt-2'
+        actions={<DunningButton debtors={debtorList} />}
+      >
+        {unfinishedTotal > 0 && (
+          <p className='mb-2 text-sm text-amber-800'>
+            Las clases sin finalizar todavía no cuentan como cobradas ni como deuda.{' '}
+            <Link href={panelHref(sp, 'pendientes')} scroll={false} className='font-medium underline'>
+              Finalizarlas
+            </Link>
+          </p>
+        )}
+        {perStudent.length === 0 ? (
+          <EmptyState>Todavía no hay alumnos.</EmptyState>
         ) : (
-          <ul className='divide-y rounded-xl border bg-white'>
-            {debtors.map((d) => {
-              const st = studentById.get(d.student_id as string)
-              if (!st) return null
-              const info = dunning.get(st.id)
-              const reminded = reminderAge(info?.lastReminderAt, today, tz)
-              return (
-                <li key={d.student_id} className='flex items-center justify-between gap-2 px-4 py-2.5'>
-                  <Link href={studentHref(sp, st.id)} scroll={false} className='min-w-0 hover:underline'>
-                    <p className='font-medium truncate'>{studentName(st)}</p>
-                    <p className='text-xs text-muted-foreground tabular'>
-                      {formatCents(d.balance_cents)}
-                      {(d.overdue_cents ?? 0) > 0 && <span className='text-red-700'> · {formatCents(d.overdue_cents)} vencido</span>}
+          <div className='rounded-xl border bg-white'>
+            <div
+              aria-hidden
+              className='hidden md:grid grid-cols-[minmax(0,1.5fr)_minmax(0,1.3fr)_6.5rem_7.5rem_minmax(0,1.1fr)] gap-3 border-b px-4 py-2 text-xs font-medium text-muted-foreground'
+            >
+              <span>Alumno</span>
+              <span>Clases del periodo</span>
+              <span className='text-right'>Cobrado</span>
+              <span className='text-right'>Debe hoy</span>
+              <span>Estado</span>
+            </div>
+            <ul className='divide-y' aria-label='Pagos por alumno'>
+              {perStudent.map((r) => {
+                const st = r.student
+                const info = dunning.get(st.id)
+                return (
+                  <li
+                    key={st.id}
+                    className='grid grid-cols-2 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.3fr)_6.5rem_7.5rem_minmax(0,1.1fr)] items-center gap-x-3 gap-y-1 px-4 py-2.5'
+                  >
+                    <Link href={studentHref(sp, st.id)} scroll={false} className='col-span-2 md:col-span-1 min-w-0 hover:underline'>
+                      <p className='font-medium truncate'>{r.name}</p>
+                      <p className='text-xs text-muted-foreground truncate'>
+                        {BILLING_MODE_LABEL[st.billing_mode]}
+                        {st.preferred_payment_method && ` · ${PAYMENT_METHOD_LABEL[st.preferred_payment_method]}`}
+                        {st.status !== 'active' && ' · en pausa'}
+                      </p>
+                    </Link>
+                    <div className='col-span-2 md:col-span-1 text-sm'>
+                      <p className={cn(r.done + r.upcoming === 0 && 'text-muted-foreground')}>{lessonsSummary(r.done, r.upcoming)}</p>
+                      {r.unfinished > 0 && (
+                        <p className='text-xs text-amber-700'>
+                          {r.unfinished} sin finalizar{r.unfinishedCents ? ` · ${formatCents(r.unfinishedCents)}` : ''}
+                        </p>
+                      )}
+                    </div>
+                    <p className='text-sm tabular md:text-right'>
+                      <span className='md:hidden text-xs text-muted-foreground'>Cobrado </span>
+                      <span className={cn(r.paidCents ? 'text-emerald-700 font-medium' : 'text-muted-foreground')}>{formatCents(r.paidCents)}</span>
                     </p>
-                    <p className={cn('text-xs', info?.lastReminderAt ? 'text-muted-foreground' : 'text-amber-700')}>
-                      {reminded}
-                      {!st.phone && !st.email && ' · sin teléfono ni email'}
-                    </p>
-                  </Link>
-                  <DebtActions student={{ ...st, balance_cents: d.balance_cents ?? 0 }} detalle={info?.detalle} />
-                </li>
-              )
-            })}
-          </ul>
+                    <div className='text-sm tabular text-right'>
+                      <p>
+                        <span className='md:hidden text-xs text-muted-foreground'>Debe </span>
+                        <span className={cn(r.overdueCents > 0 ? 'text-red-700 font-semibold' : r.balanceCents > 0 ? 'text-amber-700 font-semibold' : 'text-muted-foreground')}>
+                          {formatCents(r.balanceCents)}
+                        </span>
+                      </p>
+                      {r.overdueCents > 0 && <p className='text-xs text-red-700'>{formatCents(r.overdueCents)} vencido</p>}
+                      {r.creditCents > 0 && <p className='text-xs text-muted-foreground'>{formatCents(r.creditCents)} a su favor</p>}
+                    </div>
+                    <div className='col-span-2 md:col-span-1 flex flex-wrap items-center justify-between gap-2'>
+                      <div className='min-w-0'>
+                        <StateBadge state={r.state} />
+                        {r.balanceCents > 0 && (
+                          <p className={cn('mt-0.5 text-xs', info?.lastReminderAt ? 'text-muted-foreground' : 'text-amber-700')}>
+                            {reminderAge(info?.lastReminderAt, today, tz)}
+                            {!st.phone && !st.email && ' · sin teléfono ni email'}
+                          </p>
+                        )}
+                      </div>
+                      {r.balanceCents > 0 && <DebtActions student={{ ...st, balance_cents: r.balanceCents }} detalle={info?.detalle} />}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
         )}
       </Section>
 
@@ -199,6 +319,7 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
         </details>
       )}
 
+      <div className='grid gap-x-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'>
       <Section title='Cobrado por método' className='mt-2'>
         {Object.keys(s.by_method ?? {}).length === 0 ? (
           <EmptyState>Sin cobros en el periodo.</EmptyState>
@@ -247,10 +368,24 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
           </ul>
         )}
       </Section>
+      </div>
 
       <p className='text-xs text-muted-foreground'>
         Control interno de cobros. No es un software de facturación homologado ni sustituye las facturas o libros que requiera tu gestoría.
       </p>
     </PanelSheet>
   )
+}
+
+const STATE_STYLE: Record<StudentBillingState, { label: string; className: string }> = {
+  overdue: { label: 'Debe (vencido)', className: 'bg-red-50 text-red-700 border-red-200' },
+  owes: { label: 'Debe', className: 'bg-amber-50 text-amber-800 border-amber-200' },
+  unfinished: { label: 'Clases sin finalizar', className: 'bg-amber-50 text-amber-800 border-amber-200' },
+  ok: { label: 'Al día', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  idle: { label: 'Sin movimiento', className: 'bg-muted text-muted-foreground border-transparent' },
+}
+
+function StateBadge({ state }: { state: StudentBillingState }) {
+  const st = STATE_STYLE[state]
+  return <span className={cn('inline-flex rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap', st.className)}>{st.label}</span>
 }
