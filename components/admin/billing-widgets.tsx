@@ -58,7 +58,7 @@ export function GenerateMonthlyButton({ month, missing }: { month: string; missi
   return (
     <Button
       variant={missing > 0 ? 'default' : 'outline'}
-      className='h-10 rounded-full'
+      className='h-auto min-h-10 whitespace-normal rounded-full py-2'
       disabled={pending}
       onClick={() =>
         run(() => generateMonthlyAction({ month }), {

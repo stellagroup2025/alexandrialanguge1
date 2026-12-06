@@ -20,14 +20,25 @@ export function usePanelLinks() {
  * Panel superpuesto al calendario. Cerrarlo vuelve al calendario tal cual estaba:
  * se cierra al momento, sin esperar a que el servidor devuelva la página.
  */
-export function PanelSheet({ title, description, children }: { title: string; description?: React.ReactNode; children: React.ReactNode }) {
+export function PanelSheet({
+  title,
+  description,
+  children,
+  size,
+}: {
+  title: string
+  description?: React.ReactNode
+  children: React.ReactNode
+  /** 'xl' para paneles con tablas (Cobros). */
+  size?: 'xl'
+}) {
   const router = useRouter()
   const sp = useSearchParams()
   const [closed, setClosed] = useState(false)
   return (
     <Sheet
       open={!closed}
-      wide
+      wide={size ?? true}
       onOpenChange={(open) => {
         if (open) return
         setClosed(true)

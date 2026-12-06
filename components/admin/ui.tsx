@@ -115,16 +115,17 @@ export function Sheet({
   title: string
   description?: React.ReactNode
   children: React.ReactNode
-  wide?: boolean
+  /** true: mediano; 'xl': casi toda la pantalla en ordenador (tablas). */
+  wide?: boolean | 'xl'
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          'top-auto bottom-0 translate-y-0 max-h-[92dvh] overflow-y-auto rounded-t-2xl p-5 gap-3',
+          'top-auto bottom-0 translate-y-0 max-h-[92dvh] overflow-y-auto rounded-t-2xl p-5 gap-3 grid-cols-[minmax(0,1fr)]',
           'sm:top-[50%] sm:bottom-auto sm:translate-y-[-50%] sm:rounded-2xl',
           'data-[state=open]:slide-in-from-bottom-10 sm:data-[state=open]:slide-in-from-top-[48%]',
-          wide ? 'sm:max-w-2xl' : 'sm:max-w-lg',
+          wide === 'xl' ? 'sm:max-w-[min(72rem,calc(100vw-3rem))]' : wide ? 'sm:max-w-2xl' : 'sm:max-w-lg',
         )}
       >
         <DialogHeader className='text-left pr-6'>
