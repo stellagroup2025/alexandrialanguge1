@@ -52,7 +52,7 @@ test('importar de Google Calendar: revisar, importar y repetir sin duplicar', as
   const again = page.getByRole('dialog', { name: 'Importar de Google Calendar' })
   await expect(again.getByLabel('Alumno')).toHaveValue(/[0-9a-f-]{36}/)
   await again.getByRole('button', { name: 'Importar 1 alumno' }).click()
-  await expect(again.getByText(/0 alumnos nuevos y 1 que ya tenías · 0 clases nuevas.* 1 ya estaban/)).toBeVisible()
+  await expect(again.getByText(/0 alumnos nuevos y 1 que ya tenías · 0 clases nuevas.* 1 horarios o clases ya estaban/)).toBeVisible()
 
   await page.goto('/admin?panel=alumnos')
   await expect(page.getByRole('dialog', { name: 'Alumnos' }).getByText('Olga Importada')).toHaveCount(1)

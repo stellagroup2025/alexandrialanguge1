@@ -17,6 +17,8 @@ export type StudentOption = {
   last_name: string
   default_price_cents: number
   default_duration_min: number
+  meeting_url?: string | null
+  email?: string | null
 }
 
 export type LessonFormInitial = {

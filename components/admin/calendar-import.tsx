@@ -3,19 +3,22 @@
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { CalendarDays, Check, FileUp, Loader2 } from 'lucide-react'
+import { CalendarDays, Check, ExternalLink, FileUp, Loader2, Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { importCalendarAction } from '@/app/admin/actions/import'
-import { planImport, type ImportGroup, type ImportPlan, type ImportSeries } from '@/lib/admin/calendar-import'
+import { planImport, type ImportGroup, type ImportPlan, type ImportSeries, type Level } from '@/lib/admin/calendar-import'
 import { formatDateTime, formatDayShort, WEEKDAYS } from '@/lib/admin/dates'
 import { icsFromZip, parseIcs } from '@/lib/admin/ics'
 import { calendarHref } from '@/lib/admin/panel-href'
+import type { StudentOption } from './lesson-form-dialog'
 import { useAdminData } from './admin-data'
 import { Field, MoneyInput, NativeSelect, Notice } from './ui'
 
-type Choice = { include: boolean; studentId: string; firstName: string; lastName: string }
-type Totals = { students: number; reused: number; lessons: number; alreadyThere: number }
+type Choice = { include: boolean; studentId: string; firstName: string; lastName: string; email: string; level: Level | '' }
+type Totals = { students: number; reused: number; completed: number; lessons: number; alreadyThere: number }
+
+const LEVEL_OPTIONS: Level[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
 const BATCH = 5
 
@@ -59,10 +62,15 @@ export function CalendarImport() {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [totals, setTotals] = useState<Totals | null>(null)
 
-  const byName = useMemo(() => {
-    const m = new Map<string, string>()
-    for (const s of data.students) m.set(plain(`${s.first_name} ${s.last_name}`), s.id)
-    return m
+  // Alumno que ya está en el panel: mismo enlace de videollamada, email o nombre.
+  const findExisting = useMemo(() => {
+    const list: StudentOption[] = data.students
+    return (g: ImportGroup) =>
+      (g.meetingUrl && list.find((s) => s.meeting_url === g.meetingUrl)) ||
+      (g.email && list.find((s) => plain(s.email ?? '') === g.email)) ||
+      list.find((s) => plain(`${s.first_name} ${s.last_name}`) === plain(`${g.firstName} ${g.lastName}`)) ||
+      list.find((s) => plain(s.first_name) === plain(g.firstName) && (!s.last_name || !g.lastName)) ||
+      null
   }, [data.students])
 
   async function onFiles(files: FileList | null) {
@@ -78,9 +86,11 @@ export function CalendarImport() {
       for (const g of p.groups) {
         next[g.key] = {
           include: g.suggested,
-          studentId: byName.get(plain(`${g.firstName} ${g.lastName}`)) ?? '',
+          studentId: findExisting(g)?.id ?? '',
           firstName: g.firstName,
           lastName: g.lastName,
+          email: g.email ?? '',
+          level: g.level ?? '',
         }
       }
       setChoices(next)
@@ -98,7 +108,7 @@ export function CalendarImport() {
   async function save() {
     if (!plan || priceCents === null) return
     setSaveError(null)
-    const sum: Totals = { students: 0, reused: 0, lessons: 0, alreadyThere: 0 }
+    const sum: Totals = { students: 0, reused: 0, completed: 0, lessons: 0, alreadyThere: 0 }
     setProgress({ done: 0, total: selected.length })
     // Por tandas: cada llamada al servidor es corta y, si algo falla, repetir no duplica.
     for (let i = 0; i < selected.length; i += BATCH) {
@@ -108,8 +118,11 @@ export function CalendarImport() {
           studentId: c.studentId || null,
           firstName: c.firstName,
           lastName: c.lastName,
-          email: c.studentId ? null : g.email,
-          meetingUrl: c.studentId ? null : g.meetingUrl,
+          // Si ya existe, sólo se rellena lo que le falte.
+          email: c.email.trim() || null,
+          meetingUrl: g.meetingUrl,
+          level: c.level || null,
+          notes: g.notes,
           series: g.series,
           singles: g.singles,
         }
@@ -124,6 +137,7 @@ export function CalendarImport() {
       }
       sum.students += r.students
       sum.reused += r.reused
+      sum.completed += r.completed
       sum.lessons += r.lessons
       sum.alreadyThere += r.alreadyThere
       setProgress({ done: Math.min(i + BATCH, selected.length), total: selected.length })
@@ -141,7 +155,8 @@ export function CalendarImport() {
             {totals.students} alumno{totals.students === 1 ? '' : 's'} nuevo{totals.students === 1 ? '' : 's'}
             {totals.reused > 0 && ` y ${totals.reused} que ya tenías`} · {totals.lessons} clase{totals.lessons === 1 ? '' : 's'} nueva
             {totals.lessons === 1 ? '' : 's'} en el calendario
-            {totals.alreadyThere > 0 && ` · ${totals.alreadyThere} ya estaban y no se han duplicado`}.
+            {totals.completed > 0 && ` · ${totals.completed} completado${totals.completed === 1 ? '' : 's'} con datos que les faltaban`}
+            {totals.alreadyThere > 0 && ` · ${totals.alreadyThere} horarios o clases ya estaban y no se han duplicado`}.
           </p>
         </Notice>
         <p className='text-sm text-muted-foreground'>
@@ -216,7 +231,8 @@ export function CalendarImport() {
   return (
     <div className='space-y-4'>
       <p className='text-sm'>
-        Marca lo que son clases y revisa el nombre de cada alumno. Si ya lo tienes en el panel, elígelo en «Alumno».
+        Marca lo que son clases y revisa los datos de cada alumno. Si ya está en el panel, sale elegido en «Alumno» y sólo se
+        completa lo que le falte.
       </p>
       {skippedText.length > 0 && <p className='text-xs text-muted-foreground'>No se importan: {skippedText.join(' · ')}.</p>}
 
@@ -288,12 +304,13 @@ function GroupRow({
 }: {
   group: ImportGroup
   choice: Choice
-  students: { id: string; first_name: string; last_name: string }[]
+  students: StudentOption[]
   timezone: string
   onChange: (c: Partial<Choice>) => void
 }) {
   const id = `import-${g.key.replace(/[^a-z0-9]/g, '-')}`
   const changes = g.series.reduce((n, s) => n + s.exceptions.length, 0)
+  const existing = students.find((s) => s.id === c.studentId)
   return (
     <li className={`rounded-xl border bg-white p-3 text-sm space-y-2 ${c.include ? '' : 'opacity-70'}`}>
       <label className='flex items-start gap-2'>
@@ -304,30 +321,61 @@ function GroupRow({
           onChange={(e) => onChange({ include: e.target.checked })}
           aria-label={`Importar «${g.title}»`}
         />
-        <span className='min-w-0'>
-          <span className='font-medium'>{g.title}</span>
-          <span className='block text-muted-foreground'>
-            {g.series.map((s, i) => (
-              <span key={i} className='block'>
-                {describeSeries(s)}
-              </span>
-            ))}
-            {g.singles.length > 0 && (
-              <span className='block'>
-                {g.singles.length === 1
-                  ? `1 clase: ${formatDateTime(g.singles[0].start, timezone)}`
-                  : `${g.singles.length} clases sueltas, la primera ${formatDateTime(g.singles[0].start, timezone)}`}
-              </span>
-            )}
-            {changes > 0 && <span className='block'>Con {changes} cambio{changes === 1 ? '' : 's'} (clases movidas o quitadas)</span>}
-            {(g.email || g.meetingUrl) && (
-              <span className='block'>{[g.email, g.meetingUrl && 'enlace de videollamada'].filter(Boolean).join(' · ')}</span>
-            )}
-          </span>
+        <span className='min-w-0 flex-1'>
+          <span className='font-medium'>{g.titles.map((t) => `«${t}»`).join(' · ')}</span>
+          {g.calendars.length > 0 && (
+            <span className='block text-xs text-muted-foreground'>Calendario: {g.calendars.join(', ')}</span>
+          )}
         </span>
       </label>
+
+      <dl className='grid gap-x-3 gap-y-1 pl-6 text-muted-foreground sm:grid-cols-[auto_1fr]'>
+        {g.series.length > 0 && (
+          <>
+            <dt className='font-medium text-foreground'>Horario</dt>
+            <dd>
+              {g.series.map((s, i) => (
+                <span key={i} className='block'>
+                  {describeSeries(s)}
+                </span>
+              ))}
+              {changes > 0 && <span className='block'>Con {changes} cambio{changes === 1 ? '' : 's'} (clases movidas o quitadas)</span>}
+            </dd>
+          </>
+        )}
+        {g.singles.length > 0 && (
+          <>
+            <dt className='font-medium text-foreground'>Clases sueltas</dt>
+            <dd>{g.singles.map((x) => formatDateTime(x.start, timezone)).join(' · ')}</dd>
+          </>
+        )}
+        {g.meetingUrl && (
+          <>
+            <dt className='font-medium text-foreground'>Videollamada</dt>
+            <dd className='min-w-0'>
+              <a href={g.meetingUrl} target='_blank' rel='noopener noreferrer' className='inline-flex max-w-full items-center gap-1 text-sky-700 underline underline-offset-2'>
+                <Video className='h-4 w-4 shrink-0' aria-hidden /> <span className='truncate'>{g.meetingUrl}</span>
+                <ExternalLink className='h-3 w-3 shrink-0' aria-hidden />
+              </a>
+            </dd>
+          </>
+        )}
+        {g.guests.length > 0 && (
+          <>
+            <dt className='font-medium text-foreground'>Invitados</dt>
+            <dd className='break-words'>{g.guests.map((x) => (x.name ? `${x.name} <${x.email}>` : x.email)).join(', ')}</dd>
+          </>
+        )}
+      </dl>
+      {g.notes && (
+        <details className='ml-6 rounded-lg border bg-muted/40 px-3 py-2'>
+          <summary className='cursor-pointer font-medium'>Notas del evento (se guardan en sus notas privadas)</summary>
+          <p className='mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words text-muted-foreground'>{g.notes}</p>
+        </details>
+      )}
+
       {c.include && (
-        <div className='grid gap-2 sm:grid-cols-3'>
+        <div className='grid gap-2 pl-6 sm:grid-cols-2 lg:grid-cols-3'>
           <Field label='Alumno' htmlFor={`${id}-student`}>
             <NativeSelect id={`${id}-student`} value={c.studentId} onChange={(e) => onChange({ studentId: e.target.value })}>
               <option value=''>Nuevo alumno</option>
@@ -347,6 +395,42 @@ function GroupRow({
                 <Input id={`${id}-last`} value={c.lastName} onChange={(e) => onChange({ lastName: e.target.value })} className='h-11' />
               </Field>
             </>
+          )}
+          <Field label='Email' htmlFor={`${id}-email`}>
+            <Input
+              id={`${id}-email`}
+              type='email'
+              list={g.guests.length ? `${id}-guests` : undefined}
+              placeholder={g.guests.length > 1 ? 'Elige uno de los invitados' : undefined}
+              value={c.email}
+              onChange={(e) => onChange({ email: e.target.value })}
+              className='h-11'
+            />
+            {g.guests.length > 0 && (
+              <datalist id={`${id}-guests`}>
+                {g.guests.map((x) => (
+                  <option key={x.email} value={x.email}>
+                    {x.name ?? x.email}
+                  </option>
+                ))}
+              </datalist>
+            )}
+          </Field>
+          <Field label='Nivel' htmlFor={`${id}-level`}>
+            <NativeSelect id={`${id}-level`} value={c.level} onChange={(e) => onChange({ level: e.target.value as Level | '' })}>
+              <option value=''>Sin indicar</option>
+              {LEVEL_OPTIONS.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          {existing && (
+            <p className='text-xs text-muted-foreground sm:col-span-2 lg:col-span-3'>
+              Ya está en el panel: se le añaden las clases y se completa lo que le falte (apellidos, email, enlace, nivel, notas). No se
+              cambia nada de lo que ya tiene.
+            </p>
           )}
         </div>
       )}

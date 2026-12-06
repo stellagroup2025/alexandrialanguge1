@@ -37,16 +37,23 @@ Alumnos → «Importar de Google Calendar» (`?panel=importar`). La profesora ex
 
 - **El archivo se lee en el navegador** (`lib/admin/ics.ts`, sin librerías; el `.zip` se abre con
   `DecompressionStream`). No se sube ni se guarda: al servidor sólo llega lo que se confirma.
-- **Agrupa por persona** según el título del evento («Clase con Ana López - inglés» → Ana López)
-  y propone como clases lo que se repite o aparece varias veces; lo demás queda aparte sin marcar
-  (`lib/admin/calendar-import.ts`). Antes de guardar se revisa el nombre o se elige un alumno que
-  ya existe; del evento se toma también el email del invitado y el enlace de Zoom/Meet.
+- **Agrupa por persona** según el título del evento («Clase con Ana López - inglés» → Ana López;
+  las palabras que están en casi todos los títulos, como el nombre de la profesora, se quitan) y
+  propone como clases lo que se repite o aparece varias veces; lo demás queda aparte sin marcar
+  (`lib/admin/calendar-import.ts`).
+- **Enseña todo lo que trae cada evento**: títulos, calendario de origen, horario y cambios,
+  enlace de Zoom/Meet, invitados (con nombre) y notas. Se guarda en el alumno: nombre y apellidos
+  (del invitado si coinciden con el título), email (si hay un solo invitado; si hay varios, se
+  elige), enlace de videollamada, nivel (si el título dice B2, C1…) y las notas del evento en sus
+  notas privadas. La profesora queda fuera de los invitados (organizadora o presente en casi todos).
 - **Sólo de hoy en adelante.** Las series semanales y quincenales pasan a horarios fijos desde la
   próxima clase; las clases quitadas o movidas de la serie se respetan (dentro de las 12 semanas
   que se generan). Lo pasado, los días enteros, lo cancelado y lo que se repite de otra forma
   (cada mes…) no se importa y se dice cuántos hay.
-- **Se puede repetir sin duplicar**: reutiliza alumnos con el mismo nombre o email y no vuelve a
-  crear horarios ni clases que ya existen (`app/admin/actions/import.ts`, por tandas de 5).
+- **Se puede repetir sin duplicar**: reconoce al alumno por su enlace de videollamada, su email o
+  su nombre; no vuelve a crear horarios ni clases que ya existen y **completa lo que le falte**
+  (apellidos, email, enlace, nivel, notas) sin cambiar lo que ya tiene
+  (`app/admin/actions/import.ts`, por tandas de 5).
 - Los alumnos nuevos pagan por clase al precio indicado y, si importa la gerente, quedan a su
   nombre (la cuenta maestra elige profesor/a).
 

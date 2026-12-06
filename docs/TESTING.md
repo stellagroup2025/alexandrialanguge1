@@ -4,7 +4,7 @@
 
 | Tipo | Comando | Resultado |
 | --- | --- | --- |
-| Unitarias (Vitest) | `npm test` | 98/98 |
+| Unitarias (Vitest) | `npm test` | 102/102 |
 | Base de datos (pgTAP) | `npm run test:db` | 137/137 |
 | Extremo a extremo (Playwright) | `npm run test:e2e` | 24/24 |
 | Tipos | `npm run typecheck` | Sólo fallan 6 errores previos en `components/loading-indicator.tsx` (no usado) |
@@ -40,7 +40,8 @@ del HTML (metadatos en streaming); es normal.
   alarmas, zonas, UTC, días enteros); nombre del alumno a partir del título; series semanales y
   quincenales (desde la próxima clase, sin perder la semana; `COUNT` y `UNTIL`), clases quitadas
   (`EXDATE`) y movidas (`RECURRENCE-ID`), email del invitado y enlace de Zoom; qué no se importa.
-- `email.test.ts`: enlaces de Gmail y `mailto:` con asunto y texto codificados.
+- `email.test.ts`: enlaces de Gmail y `mailto:` con asunto y texto codificados; nombre del servicio
+  de videollamada y enlace corto sin contraseña.
 
 ## Base de datos — `supabase/tests/*.sql`
 

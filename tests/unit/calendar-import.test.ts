@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nameFromTitle, planImport } from '@/lib/admin/calendar-import'
+import { nameFromTitle, planImport, repeatedWords } from '@/lib/admin/calendar-import'
 import { parseIcs } from '@/lib/admin/ics'
 
 // Calendario de ejemplo (datos inventados) con el formato que exporta Google Calendar.
@@ -7,6 +7,7 @@ const ICS = [
   'BEGIN:VCALENDAR',
   'PRODID:-//Google Inc//Google Calendar 70.9054//EN',
   'VERSION:2.0',
+  'X-WR-CALNAME:Clases de inglés',
   'BEGIN:VTIMEZONE',
   'TZID:Europe/Madrid',
   'BEGIN:STANDARD',
@@ -23,9 +24,9 @@ const ICS = [
   'EXDATE;TZID=Europe/Madrid:20261210T180000',
   'UID:serie-ana@google.com',
   'ORGANIZER;CN=Profe:mailto:profe@example.com',
-  'ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN=Ana:mailto:Ana.Ejemplo@example.com',
+  'ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN=Ana Ejemplo Ruiz:mailto:Ana.Ejemplo@example.com',
   'ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN=Profe:mailto:profe@example.com',
-  'DESCRIPTION:Únete a la reunión de Zoom\\nhttps://us02web.zoom.us/j/81234567890?pwd=abc\\n',
+  'DESCRIPTION:Únete a la reunión de Zoom<br>https://us02web.zoom.us/j/81234567890?pwd=abc<br><br>Prepara el &quot;essay&quot;\\n',
   'SUMMARY:Clase con Ana Ejemplo - inglés B2',
   'BEGIN:VALARM',
   'ACTION:DISPLAY',
@@ -111,8 +112,12 @@ describe('leer un .ics de Google Calendar', () => {
     expect(ana.start).toEqual({ date: '2026-11-03', time: '18:00', tz: 'Europe/Madrid', utc: false })
     expect(ana.rrule).toBe('FREQ=WEEKLY;WKST=MO;BYDAY=TU,TH')
     expect(ana.exdates).toHaveLength(1)
-    expect(ana.attendees).toEqual(['ana.ejemplo@example.com', 'profe@example.com'])
-    expect(ana.description).toContain('\nhttps://us02web.zoom.us/j/81234567890?pwd=abc')
+    expect(ana.calendar).toBe('Clases de inglés')
+    expect(ana.attendees).toEqual([
+      { email: 'ana.ejemplo@example.com', name: 'Ana Ejemplo Ruiz' },
+      { email: 'profe@example.com', name: 'Profe' },
+    ])
+    expect(ana.description).toContain('<br>https://us02web.zoom.us/j/81234567890?pwd=abc')
   })
 
   it('une las líneas partidas (75 caracteres) y quita los escapes', () => {
@@ -132,14 +137,36 @@ describe('sacar el nombre del alumno del título', () => {
   ])('«%s» → «%s»', (title, name) => expect(nameFromTitle(title)).toBe(name))
 })
 
+describe('el nombre de la profesora en todos los títulos', () => {
+  const titles = ['Ana B2- C1 Alexandra', 'Jorge -Alexandra', 'Lucía Pérez - Alexandra', 'Pedro Alexandra', 'Ana B2- C1 Alexandra', 'Dentista']
+  it('se detecta por repetirse en casi todos y se quita del nombre del alumno', () => {
+    const noise = repeatedWords(titles)
+    expect([...noise]).toEqual(['alexandra'])
+    expect(titles.map((t) => nameFromTitle(t, noise))).toEqual(['Ana', 'Jorge', 'Lucía Pérez', 'Pedro', 'Ana', 'Dentista'])
+  })
+  it('con pocos títulos o nombres que sólo se repiten un par de veces no se quita nada', () => {
+    expect(repeatedWords(['Ana Alexandra', 'Jorge Alexandra']).size).toBe(0)
+    expect(repeatedWords(['Ana López', 'Ana B2', 'Jorge', 'Pedro', 'Lucía', 'Marta', 'Luis']).size).toBe(0)
+  })
+  it('si el título sólo tiene esa palabra, se queda el título', () => {
+    expect(nameFromTitle('Alexandra', new Set(['alexandra']))).toBe('Alexandra')
+  })
+})
+
 describe('plan de importación', () => {
   const plan = planImport(parseIcs(ICS), { timezone: 'Europe/Madrid', now: NOW })
   const byName = (n: string) => plan.groups.find((g) => g.firstName === n)!
 
   it('convierte la serie semanal en un horario desde la próxima clase, con sus cambios', () => {
     const ana = byName('Ana')
-    expect(ana.lastName).toBe('Ejemplo')
+    // Apellidos completos del invitado (el título sólo traía «Ana Ejemplo»).
+    expect(ana.lastName).toBe('Ejemplo Ruiz')
     expect(ana.email).toBe('ana.ejemplo@example.com')
+    expect(ana.guests).toEqual([{ email: 'ana.ejemplo@example.com', name: 'Ana Ejemplo Ruiz' }])
+    expect(ana.calendars).toEqual(['Clases de inglés'])
+    expect(ana.titles).toEqual(['Clase con Ana Ejemplo - inglés B2'])
+    expect(ana.level).toBe('B2')
+    expect(ana.notes).toBe('Únete a la reunión de Zoom\nhttps://us02web.zoom.us/j/81234567890?pwd=abc\n\nPrepara el "essay"')
     expect(ana.meetingUrl).toBe('https://us02web.zoom.us/j/81234567890?pwd=abc')
     expect(ana.suggested).toBe(true)
     expect(ana.series).toEqual([

@@ -5,7 +5,7 @@
  * finalizar ni cobrar clases antiguas).
  */
 import { addDays, isoWeekday, zonedParts } from './dates'
-import { icsInstant, parseRrule, type IcsEvent, type IcsTime } from './ics'
+import { icsInstant, parseRrule, type IcsEvent, type IcsGuest, type IcsTime } from './ics'
 
 export type ImportException = {
   /** Inicio original (UTC) de la clase de la serie que se movió o se quitó. */
@@ -28,14 +28,26 @@ export type ImportSeries = {
 
 export type ImportSingle = { start: string; durationMin: number }
 
+export type Level = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'
+
 export type ImportGroup = {
   key: string
-  /** Título tal como estaba en el calendario. */
+  /** Primer título tal como estaba en el calendario. */
   title: string
+  /** Todos los títulos distintos de sus eventos. */
+  titles: string[]
+  /** Calendarios de Google de los que vienen. */
+  calendars: string[]
   firstName: string
   lastName: string
   email: string | null
+  /** Invitados de sus eventos (sin la profesora). */
+  guests: IcsGuest[]
   meetingUrl: string | null
+  /** Nivel si aparece en el título (B2, C1…). */
+  level: Level | null
+  /** Notas/descripción de sus eventos, en texto. */
+  notes: string | null
   series: ImportSeries[]
   singles: ImportSingle[]
   /** Propuesta inicial: parece una clase (se repite o hay varias). */
@@ -62,13 +74,30 @@ function plain(s: string) {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
-/** «Clase con Ana López - inglés B2» → «Ana López». */
-export function nameFromTitle(title: string): string {
-  const tokens = title
+function titleTokens(title: string) {
+  return title
     .replace(/[\p{Extended_Pictographic}]/gu, ' ')
     .split(/[\s\-–—|:/·()[\],.]+/)
     .filter(Boolean)
-  const kept = tokens.filter((t) => !NOISE.has(plain(t)))
+}
+
+/**
+ * Palabras que aparecen en casi todos los títulos (p. ej. el nombre de la
+ * profesora: «Ana B2 Alexandra», «Jorge - Alexandra»): no son del alumno.
+ */
+export function repeatedWords(titles: string[]): Set<string> {
+  const unique = [...new Set(titles.map((t) => t.trim()).filter(Boolean))]
+  const out = new Set<string>()
+  if (unique.length < 3) return out
+  const counts = new Map<string, number>()
+  for (const t of unique) for (const w of new Set(titleTokens(t).map(plain))) counts.set(w, (counts.get(w) ?? 0) + 1)
+  for (const [w, n] of counts) if (n >= 3 && n >= unique.length * 0.4 && !CONNECTORS.has(w)) out.add(w)
+  return out
+}
+
+/** «Clase con Ana López - inglés B2» → «Ana López». */
+export function nameFromTitle(title: string, extraNoise: Set<string> = new Set()): string {
+  const kept = titleTokens(title).filter((t) => !NOISE.has(plain(t)) && !extraNoise.has(plain(t)))
   while (kept.length && CONNECTORS.has(plain(kept[0]))) kept.shift()
   while (kept.length && CONNECTORS.has(plain(kept[kept.length - 1]))) kept.pop()
   const name = kept.join(' ').trim()
@@ -97,6 +126,32 @@ function mostCommon(values: (string | null)[]) {
   let n = 0
   for (const [v, c] of counts) if (c > n) [best, n] = [v, c]
   return best
+}
+
+const LEVELS = new Set(['A1', 'A2', 'B1', 'B2', 'C1', 'C2'])
+
+/** Descripción de Google (a veces en HTML) como texto. */
+export function descriptionText(v: string | null) {
+  if (!v) return null
+  const text = v
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return text || null
+}
+
+function levelOf(titles: string[]): Level | null {
+  for (const t of titles) for (const w of titleTokens(t)) if (LEVELS.has(w.toUpperCase())) return w.toUpperCase() as Level
+  return null
 }
 
 function minutesBetween(a: Date, b: Date) {
@@ -239,30 +294,66 @@ export function planImport(
   // Cambios de una serie cuyo evento original no está en el archivo: clases sueltas.
   for (const [uid, list] of overrides) if (!masterUids.has(uid)) list.forEach(asSingle)
 
-  // Agrupar por persona (nombre sacado del título).
-  const groups = new Map<string, ImportGroup & { _emails: (string | null)[]; _urls: (string | null)[] }>()
+  // Agrupar por persona (nombre sacado del título, sin lo que se repite en todos).
+  const repeated = repeatedWords(items.map((it) => it.e.summary))
+  // La profesora: organizadora o invitada que aparece en casi todas las clases.
+  const self = new Set(items.map((it) => it.e.organizer).filter((e): e is string => !!e))
+  // (Se cuenta por alumno, no por evento: un alumno con muchas clases no es la profesora.)
+  const keyOf = (it: Item) => plain(nameFromTitle(it.e.summary || 'Sin título', repeated))
+  const guestIn = new Map<string, Set<string>>()
+  for (const it of items) for (const a of it.e.attendees) guestIn.set(a.email, (guestIn.get(a.email) ?? new Set()).add(keyOf(it)))
+  const people = new Set(items.map(keyOf)).size
+  for (const [email, keys] of guestIn) if (keys.size >= 3 && keys.size >= people * 0.4) self.add(email)
+
+  type Acc = { key: string; titles: Set<string>; calendars: Set<string>; guests: Map<string, IcsGuest>; emails: (string | null)[]; urls: (string | null)[]; notes: Set<string>; series: ImportSeries[]; singles: ImportSingle[]; name: string }
+  const groups = new Map<string, Acc>()
   for (const it of items) {
-    const name = nameFromTitle(it.e.summary || 'Sin título')
+    const title = it.e.summary || 'Sin título'
+    const name = nameFromTitle(title, repeated)
     const key = plain(name)
     let g = groups.get(key)
     if (!g) {
-      g = { key, title: it.e.summary || 'Sin título', ...splitName(name), email: null, meetingUrl: null, series: [], singles: [], suggested: false, _emails: [], _urls: [] }
+      g = { key, titles: new Set(), calendars: new Set(), guests: new Map(), emails: [], urls: [], notes: new Set(), series: [], singles: [], name }
       groups.set(key, g)
     }
+    g.titles.add(title)
+    if (it.e.calendar) g.calendars.add(it.e.calendar)
     if (it.series) g.series.push(it.series)
     if (it.single) g.singles.push(it.single)
-    const guests = it.e.attendees.filter((a) => a !== it.e.organizer)
-    g._emails.push(guests.length === 1 ? guests[0] : null)
-    g._urls.push(meetingUrlOf(it.e))
+    const guests = it.e.attendees.filter((a) => !self.has(a.email))
+    for (const x of guests) if (!g.guests.has(x.email) || (x.name && !g.guests.get(x.email)!.name)) g.guests.set(x.email, x)
+    g.emails.push(guests.length === 1 ? guests[0].email : null)
+    g.urls.push(meetingUrlOf(it.e))
+    const note = descriptionText(it.e.description)
+    if (note) g.notes.add(note)
   }
 
-  const result: ImportGroup[] = [...groups.values()].map(({ _emails, _urls, ...g }) => ({
-    ...g,
-    email: mostCommon(_emails),
-    meetingUrl: mostCommon(_urls),
-    singles: g.singles.sort((a, b) => a.start.localeCompare(b.start)),
-    suggested: g.series.length > 0 || g.singles.length >= 2,
-  }))
+  const result: ImportGroup[] = [...groups.values()].map((g) => {
+    const titles = [...g.titles]
+    const guests = [...g.guests.values()]
+    const email = mostCommon(g.emails) ?? (guests.length === 1 ? guests[0].email : null)
+    // Si el invitado tiene nombre completo y coincide con el del título, se usa (trae apellidos).
+    const guest = guests.find((x) => x.email === email)
+    const fromTitle = splitName(g.name)
+    const fromGuest = guest?.name ? splitName(guest.name) : null
+    const useGuest = !!fromGuest && plain(fromGuest.firstName) === plain(fromTitle.firstName) && !!fromGuest.lastName
+    const notes = [...g.notes].join('\n\n— — —\n\n')
+    return {
+      key: g.key,
+      title: titles[0],
+      titles,
+      calendars: [...g.calendars],
+      ...(useGuest ? fromGuest! : fromTitle),
+      email,
+      guests,
+      meetingUrl: mostCommon(g.urls),
+      level: levelOf(titles),
+      notes: notes ? notes.slice(0, 4000) : null,
+      series: g.series,
+      singles: g.singles.sort((a, b) => a.start.localeCompare(b.start)),
+      suggested: g.series.length > 0 || g.singles.length >= 2,
+    }
+  })
   result.sort((a, b) => Number(b.suggested) - Number(a.suggested) || a.firstName.localeCompare(b.firstName, 'es'))
   return { groups: result, skipped }
 }
