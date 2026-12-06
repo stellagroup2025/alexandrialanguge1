@@ -75,7 +75,7 @@ npm run test:e2e
 - `movil.spec.ts`: cabecera, tira de días y botón + visibles; ningún desbordamiento horizontal en
   las vistas y paneles.
 - `web-publica.spec.ts`: las 4 páginas públicas responden, sin noindex ni enlaces al panel.
-- `contacto.spec.ts`: enviar `/contacto` → «¡Mensaje enviado!» → se guarda (con resumen de IP, no
+- `contacto.spec.ts`: el aviso de privacidad está junto al botón (con su email); enviar `/contacto` → «¡Mensaje enviado!» → se guarda (con resumen de IP, no
   la IP) → aviso en el calendario → panel de contactos → «Marcar contactado» → «Dar de alta como
   alumno» con los datos ya rellenos y el contacto enlazado. Un envío con el campo oculto relleno
   no se guarda. Borra lo que crea al terminar.

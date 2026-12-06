@@ -31,6 +31,11 @@ test('un mensaje de la web llega al panel y se da de alta como alumno', async ({
   const email = 'lucia.formulario@example.test'
   try {
     await fillContact(page, email, 'Hola, quiero preparar el B2 este curso.')
+    // Aviso de privacidad junto al botón, con el email para ejercer los derechos.
+    const notice = page.locator('#aviso-privacidad')
+    await expect(notice).toContainText('Usaremos tus datos solo para responder a tu mensaje')
+    await expect(notice.getByRole('link', { name: 'contacto@alexandrialanguage.com' })).toHaveAttribute('href', 'mailto:contacto@alexandrialanguage.com')
+    await expect(page.getByRole('button', { name: 'Enviar mensaje' })).toHaveAttribute('aria-describedby', 'aviso-privacidad')
     await page.getByRole('button', { name: 'Enviar mensaje' }).click()
     await expect(page.getByText('¡Mensaje enviado!')).toBeVisible()
 

@@ -28,7 +28,8 @@
 - [ ] Decidir cuánto tiempo se guarda el historial y los alumnos archivados, y automatizar el borrado.
 - [ ] Revisión de privacidad (ver `SECURITY.md` → RGPD).
 - [x] Formulario de contacto público conectado a `leads` (validación, límites, anti-bots).
-- [ ] Aviso de privacidad junto al formulario de contacto (cambia texto público: requiere aprobación).
+- [x] Aviso de privacidad básico junto al formulario de contacto.
+- [ ] Revisión legal del aviso y página de política de privacidad completa (nueva URL pública: requiere aprobación).
 - [ ] Aviso por email cuando llega un contacto (requiere contratar un servicio de correo).
 
 ### Producto

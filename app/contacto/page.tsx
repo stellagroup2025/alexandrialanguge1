@@ -312,6 +312,7 @@ export default function ContactoPage() {
                         type='submit'
                         size='lg'
                         disabled={isSending}
+                        aria-describedby='aviso-privacidad'
                         className='w-full bg-pastel-red hover:bg-pastel-red-dark text-white py-3 rounded-full transition-all duration-300 transform hover:scale-105'
                       >
                         <Send className='w-5 h-5 mr-2' />
@@ -322,6 +323,19 @@ export default function ContactoPage() {
                           {errors.general}
                         </p>
                       )}
+                      <p id='aviso-privacidad' className='text-xs text-charcoal leading-relaxed'>
+                        <strong className='font-semibold'>Protección de datos.</strong> Responsable:
+                        Alexandria Language. Usaremos tus datos solo para responder a tu mensaje, con tu
+                        consentimiento al enviarlo, y no los cederemos a terceros salvo obligación legal.
+                        Puedes acceder a ellos, corregirlos o pedir que los borremos escribiendo a{' '}
+                        <a
+                          href='mailto:contacto@alexandrialanguage.com'
+                          className='underline underline-offset-2 hover:text-pastel-red'
+                        >
+                          contacto@alexandrialanguage.com
+                        </a>
+                        .
+                      </p>
                     </form>
                   ) : (
                     <div className='text-center py-8'>

@@ -49,7 +49,8 @@ Afecta también al panel; es inocuo.
 - **Formulario de contacto (`/contacto`)**: originalmente no enviaba los datos a ningún sitio
   (hacía `console.log` en el navegador y los mensajes se perdían). Desde el 6 de diciembre de 2026
   los guarda en la tabla `leads` y aparecen en el panel (ver `SECURITY.md` → Formulario de
-  contacto público). Mismo diseño y textos; sólo se añadió un campo oculto anti-bots.
+  contacto público). Mismo diseño y textos; se añadieron un campo oculto anti-bots y, con aprobación,
+  un aviso de privacidad bajo el botón de enviar.
 - Botones de WhatsApp con enlaces `wa.me/34654757792?text=…` en varias páginas.
 - Enlace `mailto:contacto@alexandrialanguage.com`.
 - No hay analítica, CMS, base de datos ni autenticación.

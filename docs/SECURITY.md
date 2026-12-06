@@ -160,5 +160,10 @@ Ahora:
   `redactForLog` (sin datos personales).
 - `leads` no pasa por el historial (`audit_logs`). Un contacto se puede borrar desde el panel
   (derecho de supresión); al borrar los datos de un alumno se borran también sus contactos.
-- Pendiente (requiere aprobación porque cambia texto público): un aviso de privacidad junto al
-  botón de enviar (responsable, finalidad, derechos).
+- Aviso de privacidad básico bajo el botón de enviar (aprobado el 6 de diciembre de 2026):
+  responsable (Alexandria Language), finalidad (responder al mensaje), base (consentimiento al
+  enviarlo), sin cesión salvo obligación legal, y cómo ejercer los derechos
+  (contacto@alexandrialanguage.com). **No es una política de privacidad completa ni garantiza el
+  cumplimiento del RGPD**: falta que alguien con conocimientos legales lo revise y, si procede,
+  una página de política de privacidad (titular con NIF y dirección, plazo de conservación,
+  proveedores que alojan los datos y derecho a reclamar ante la AEPD).
