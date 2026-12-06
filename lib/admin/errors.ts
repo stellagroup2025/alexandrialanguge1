@@ -6,6 +6,7 @@ const MESSAGES: Record<string, string> = {
   lesson_not_completed: 'La clase no está marcada como realizada.',
   lesson_not_in_series: 'Esta clase no pertenece a una serie.',
   student_not_found: 'El alumno no existe.',
+  student_not_archived: 'Primero archiva al alumno.',
   series_not_found: 'La serie no existe.',
   payment_not_found: 'El pago no existe.',
   charge_not_found: 'El cargo no existe.',
@@ -34,4 +35,22 @@ export function dbErrorMessage(error: { message?: string; code?: string } | null
   if (error.code === '23514') return 'Algún dato no cumple las reglas (revisa importes, teléfono o email).'
   if (error.code === '23503') return 'No se puede completar: hay datos relacionados.'
   return 'No se ha podido guardar. Inténtalo de nuevo.'
+}
+
+/**
+ * Texto de un error apto para los registros del servidor (Vercel): sin emails,
+ * teléfonos ni valores que vengan de la base de datos. Los registros los ven
+ * quienes administran el despliegue, no deben contener datos de alumnos.
+ */
+export function redactForLog(e: unknown): string {
+  const err = e as { message?: unknown; code?: unknown } | null
+  const raw = typeof e === 'string' ? e : typeof err?.message === 'string' ? err.message : String(e)
+  const code = typeof err?.code === 'string' ? `[${err.code}] ` : ''
+  const text = raw
+    .replace(/[^\s@"'<>(),;:]+@[^\s@"'<>(),;:]+\.[a-z]{2,}/gi, '[email]')
+    .replace(/\+?\d(?:[\s.]?\d){8,14}/g, '[número]')
+    .replace(/\(([^()]*)\)=\(([^()]*)\)/g, '($1)=([valor])')
+    .replace(/Failing row contains \(.*\)/gi, 'Failing row contains ([fila])')
+    .replace(/(syntax for type [\w ]+): "[^"]*"/gi, '$1: "[valor]"')
+  return (code + text).slice(0, 300)
 }

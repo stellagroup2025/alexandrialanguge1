@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import type { Database } from './database.types'
 import { getSupabaseEnv } from './env'
+import { mfaGate, mfaMode } from '@/lib/admin/mfa'
 
 /** Rutas de /admin accesibles sin sesión. */
 export const PUBLIC_ADMIN_PATHS = ['/admin/login', '/admin/recuperar', '/admin/auth/callback', '/admin/manifest.webmanifest']
@@ -55,6 +56,27 @@ export async function updateSession(request: NextRequest) {
     const redirect = NextResponse.redirect(url)
     response.cookies.getAll().forEach((c) => redirect.cookies.set(c))
     return withNoIndex(redirect)
+  }
+
+  // Verificación en dos pasos: sin ella no se pasa de aquí (la base de datos
+  // también la exige, esto sólo lleva a la pantalla correcta).
+  if (user && !isPublic && path !== '/admin/verificar') {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+    const gate = mfaGate({
+      currentLevel: aal?.currentLevel ?? null,
+      hasVerifiedFactor: (user.factors ?? []).some((f) => f.status === 'verified'),
+      mode: mfaMode(),
+    })
+    if (gate !== 'ok') {
+      const url = request.nextUrl.clone()
+      url.pathname = '/admin/verificar'
+      url.search = ''
+      const target = path + request.nextUrl.search
+      if (target !== '/admin') url.searchParams.set('next', target)
+      const redirect = NextResponse.redirect(url)
+      response.cookies.getAll().forEach((c) => redirect.cookies.set(c))
+      return withNoIndex(redirect)
+    }
   }
 
   return withNoIndex(response)

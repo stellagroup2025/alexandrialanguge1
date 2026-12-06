@@ -1056,6 +1056,7 @@ export type Database = {
           default_duration_min: number
           default_price_cents: number
           email: string | null
+          erased_at: string | null
           first_name: string
           goals: string | null
           id: string
@@ -1084,6 +1085,7 @@ export type Database = {
           default_duration_min?: number
           default_price_cents?: number
           email?: string | null
+          erased_at?: string | null
           first_name: string
           goals?: string | null
           id?: string
@@ -1114,6 +1116,7 @@ export type Database = {
           default_duration_min?: number
           default_price_cents?: number
           email?: string | null
+          erased_at?: string | null
           first_name?: string
           goals?: string | null
           id?: string
@@ -1469,6 +1472,10 @@ export type Database = {
       end_series: {
         Args: { p_from: string; p_rule_id: string }
         Returns: number
+      }
+      erase_student_personal_data: {
+        Args: { p_student_id: string }
+        Returns: Json
       }
       extend_all_series: {
         Args: { p_until: string; p_workspace_id: string }

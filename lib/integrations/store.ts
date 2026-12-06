@@ -1,5 +1,6 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { redactForLog } from '@/lib/admin/errors'
 import { IntegrationError, providerCredentials, type OAuthTokens, type VideoProvider } from './config'
 import { decryptJson, encryptJson } from './crypto'
 import { googleRefresh, googleRevoke } from './google'
@@ -55,7 +56,7 @@ export async function saveConnection(
 export async function setConnectionError(workspaceId: string, provider: VideoProvider, message: string | null) {
   await createAdminClient()
     .from('video_connections')
-    .update({ last_error: message ? message.slice(0, 500) : null })
+    .update({ last_error: message ? redactForLog(message).slice(0, 500) : null })
     .eq('workspace_id', workspaceId)
     .eq('provider', provider)
 }
@@ -117,7 +118,7 @@ export async function deleteConnection(workspaceId: string, provider: VideoProvi
       else if (c) await zoomRevoke({ clientId: c.clientId, clientSecret: c.clientSecret, token })
     } catch (e) {
       // Revocar es "lo mejor posible": se borra igualmente y se avisa en el registro.
-      console.error('[video] no se pudo revocar el permiso', e instanceof Error ? e.message : e)
+      console.error('[video] no se pudo revocar el permiso', redactForLog(e))
     }
   }
   const { error } = await db.from('video_connections').delete().eq('workspace_id', workspaceId).eq('provider', provider)

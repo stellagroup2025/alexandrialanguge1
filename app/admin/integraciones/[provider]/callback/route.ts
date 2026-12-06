@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getActionContext } from '@/lib/admin/context'
+import { redactForLog } from '@/lib/admin/errors'
 import { getSiteUrl } from '@/lib/supabase/env'
 import { PROVIDER_SLUG, providerCredentials, providerFromSlug, redirectUri } from '@/lib/integrations/config'
 import { googleExchangeCode, googleGetMe } from '@/lib/integrations/google'
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const u = new URL('/admin', request.url)
     u.searchParams.set('panel', 'ajustes')
     u.searchParams.set('video', `${PROVIDER_SLUG[provider]}-${result}`)
-    if (msg) u.searchParams.set('video_msg', msg.slice(0, 200))
+    if (msg) u.searchParams.set('video_msg', redactForLog(msg).slice(0, 200))
     const res = NextResponse.redirect(u)
     res.cookies.set(STATE_COOKIE, '', { ...STATE_COOKIE_OPTIONS, maxAge: 0 })
     return res

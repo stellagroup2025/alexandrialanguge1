@@ -47,6 +47,11 @@ chocar con otros proyectos. Instalar con npm (`.npmrc` tiene `legacy-peer-deps`)
 - Zoom/Meet (`lib/integrations`): sin variables de entorno quedan "sin configurar" y el panel
   funciona igual. La asistencia sólo informa: nunca finaliza ni cobra. Ver `docs/INTEGRATIONS.md`.
 - WhatsApp sólo por `wa.me`; "abierto" no es "enviado".
+- Verificación en dos pasos: la exige `private.is_member` en la base de datos (aal2). No crear
+  accesos a datos que no pasen por `is_member`/RLS. En local `ADMIN_MFA=opcional`.
+- Datos personales: nunca en registros (`console.*` con `redactForLog`) ni en el historial. Al
+  añadir una columna personal a `students`/`lessons`, añadirla a `private.personal_columns` y a
+  `erase_student_personal_data` (migración nueva).
 - Nuevas migraciones: archivo nuevo en `supabase/migrations/` (no editar las ya aplicadas en
   producción), RLS en toda tabla nueva y pruebas pgTAP si toca dinero.
 

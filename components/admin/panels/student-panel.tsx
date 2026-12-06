@@ -109,6 +109,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
         <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
           {s.level && <StatusPill tone='info'>{s.level}</StatusPill>}
           {s.status !== 'active' && <StatusPill tone='neutral'>{STUDENT_STATUS_LABEL[s.status]}</StatusPill>}
+          {s.erased_at && <StatusPill tone='neutral'>Datos personales borrados</StatusPill>}
           <span>{BILLING_MODE_LABEL[s.billing_mode]}</span>
           {s.billing_mode === 'monthly_fixed' && s.monthly_fee_cents ? <span>· {formatCents(s.monthly_fee_cents)}/mes</span> : null}
           <span>
@@ -146,6 +147,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
         <StudentActions
           student={{ ...s, id: s.id }}
           status={s.status}
+          erased={!!s.erased_at}
           balanceCents={balanceCents}
           creditCents={b?.credit_cents ?? 0}
           packages={catalog.data ?? []}

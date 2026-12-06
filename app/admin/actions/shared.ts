@@ -2,7 +2,7 @@ import 'server-only'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { getActionContext, type AdminContext } from '@/lib/admin/context'
-import { dbErrorMessage } from '@/lib/admin/errors'
+import { dbErrorMessage, redactForLog } from '@/lib/admin/errors'
 
 export type ActionResult<T extends object = object> = ({ ok: true } & T) | { ok: false; error: string; code?: string }
 
@@ -26,7 +26,7 @@ export async function runAction<S extends z.ZodTypeAny, R extends { ok: true } |
   try {
     ctx = await getActionContext()
   } catch (e) {
-    console.error('[admin action]', e instanceof Error ? e.message : e)
+    console.error('[admin action]', redactForLog(e))
     return { ok: false, error: 'No se ha podido conectar con la base de datos. Inténtalo de nuevo en unos segundos.' }
   }
   if (!ctx) return { ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.', code: 'unauthorized' }
@@ -36,7 +36,7 @@ export async function runAction<S extends z.ZodTypeAny, R extends { ok: true } |
     return result
   } catch (e) {
     const err = e as { message?: string; code?: string }
-    console.error('[admin action]', err?.message)
+    console.error('[admin action]', redactForLog(err))
     return { ok: false, error: dbErrorMessage(err) }
   }
 }

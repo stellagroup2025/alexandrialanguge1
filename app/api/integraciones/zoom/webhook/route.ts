@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { redactForLog } from '@/lib/admin/errors'
 import { recordZoomEvent } from '@/lib/integrations/service'
 import { parseZoomParticipantEvent, verifyZoomSignature, zoomUrlValidation } from '@/lib/integrations/zoom'
 
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true })
   } catch (e) {
     // 500 para que Zoom reintente más tarde.
-    console.error('[zoom webhook]', e instanceof Error ? e.message : e)
+    console.error('[zoom webhook]', redactForLog(e))
     return NextResponse.json({ error: 'server_error' }, { status: 500 })
   }
 }

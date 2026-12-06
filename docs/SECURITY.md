@@ -8,7 +8,21 @@
 - Las cuentas se crean con `scripts/create-admin.mjs` (clave de servicio, en local).
 - Contraseña mínima de 10 caracteres; cambio de contraseña con reautenticación
   (`secure_password_change`).
-- Recuperación por email con enlace a `/admin/auth/callback` → `/admin/restablecer`.
+- **Verificación en dos pasos obligatoria** (código de 6 cifras de una app como Google
+  Authenticator). La primera vez que la profesora entra, el panel le pide activarla con un QR
+  (`/admin/verificar`); después la pide en cada inicio de sesión.
+  - Se exige **en la base de datos**, no sólo en las pantallas: `private.is_member` (que usan
+    todas las políticas RLS y todas las funciones de dinero) devuelve falso si la usuaria tiene
+    un factor verificado y su sesión no es `aal2`. Con la contraseña robada y llamando
+    directamente a la API de Supabase no se ve ningún alumno (probado en pgTAP y e2e).
+  - `ADMIN_MFA=opcional` sólo para desarrollo local. Sin la variable, es obligatoria.
+  - Límite: antes de que la profesora la active por primera vez, basta la contraseña. Hay que
+    activarla en el primer inicio de sesión (el panel no deja hacer otra cosa).
+  - **Móvil perdido**: no hay códigos de recuperación. Quien administra el despliegue la quita con
+    `node scripts/reset-mfa.mjs <email>` (o Supabase → Authentication → Users → MFA) **después de
+    confirmar por otra vía que lo pide ella**; al entrar se le pedirá activarla de nuevo.
+- Recuperación por email con enlace a `/admin/auth/callback` → `/admin/restablecer` (también pide
+  el código si la verificación está activada).
 - Tras iniciar sesión sólo se redirige a rutas internas de `/admin` (`safeNext`), evitando
   redirecciones abiertas.
 
@@ -27,6 +41,7 @@ usuario anónimo sin acceso.
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | App (navegador y servidor) | Públicas por diseño; la seguridad la da RLS |
 | `SUPABASE_SERVICE_ROLE_KEY` | `scripts/create-admin.mjs` y, **sólo si se usan Zoom/Meet**, el servidor (Vercel) | **Nunca** en el navegador, en Git ni con prefijo `NEXT_PUBLIC_`. En la app sólo la usa `lib/supabase/admin.ts` (`server-only`) |
 | `VIDEO_TOKEN_KEY` | Servidor | Cifra los tokens OAuth de Zoom/Google (AES-256-GCM) |
+| `ADMIN_MFA` | Servidor | **No ponerla en producción** (= obligatoria). `opcional` sólo en local |
 | `ZOOM_*`, `GOOGLE_*` | Servidor | Secretos de las apps OAuth de la profesora; el del webhook verifica la firma de Zoom |
 
 `.env*` está en `.gitignore` (salvo `.env.example`, sin secretos).
@@ -46,6 +61,43 @@ usuario anónimo sin acceso.
 - **Privacidad**: se guarda entrada/salida y nombre visible; sin emails, grabaciones ni contenido.
   Hay que **informar a los alumnos** de que se registra la conexión a la clase y decidir cuánto
   tiempo se conserva (hoy no se borra sola; ver `ROADMAP.md`).
+
+## Cifrado: qué está cifrado y qué no
+
+| Qué | Cómo |
+| --- | --- |
+| Todo lo que viaja (navegador ↔ Vercel ↔ Supabase, Zoom, Google) | HTTPS (TLS) |
+| Base de datos y copias de seguridad en Supabase | Cifrado en disco del proveedor (AES-256) |
+| Contraseñas | Hash (bcrypt) en Supabase Auth; nadie puede leerlas |
+| Tokens de Zoom/Google | Cifrados además por la app (AES-256-GCM, `VIDEO_TOKEN_KEY`) |
+| Tokens de confirmación (preparados) | Sólo se guarda su hash |
+| Datos de alumnos (nombre, teléfono, notas, pagos) | **No cifrados campo a campo**, a propósito: el panel tiene que leerlos para mostrarlos y la clave estaría en el mismo servidor. Los protege el acceso: sesión + verificación en dos pasos + RLS |
+
+## Registros del servidor
+
+Los errores se escriben con `redactForLog` (`lib/admin/errors.ts`): sin emails, teléfonos ni
+valores de la base de datos (claves duplicadas, filas que fallan, entradas no válidas). Los
+registros de Vercel los ven quienes administran el despliegue y no deben contener datos de
+alumnos. Lo mismo para los mensajes de error de Zoom/Google que se guardan o van en la URL.
+
+## Historial (auditoría)
+
+`audit_logs` guarda quién hizo qué y cuándo, **sin datos personales**: de alumnos y clases sólo
+qué campos cambiaron (los personales aparecen como «(cambiado)», sin valor). La lista de campos
+personales está en `private.personal_columns`: **al añadir una columna personal a `students` o
+`lessons`, añadirla ahí**. Los registros antiguos se limpiaron en la migración
+`20261206000002_security_hardening.sql`.
+
+## Derecho de supresión
+
+Ficha de un alumno **archivado** → «Más acciones» → «Borrar datos personales» (hay que escribir
+BORRAR). Función `erase_student_personal_data`: borra nombre (pasa a «Alumno borrado …»),
+teléfono, email, objetivos, notas, responsable de pago, enlace y sala de videollamada, notas de sus
+clases, mensajes de WhatsApp registrados y conexiones a videollamadas. Conserva, sin nombre,
+fechas e importes de clases, cargos y pagos. No se puede deshacer. Las copias de seguridad de
+Supabase conservan los datos hasta que caducan (según el plan, días o semanas): indicarlo al
+alumno si lo pregunta. Los motivos de anulación de cargos/pagos son texto libre: no escribir ahí
+datos personales.
 
 ## Cabeceras y SEO
 
@@ -81,8 +133,9 @@ El sistema **no hace a nadie cumplir automáticamente** el RGPD. Antes de usarlo
 - Informar a alumnos (y tutores legales de menores) de qué datos se guardan y para qué; revisar la
   política de privacidad de la web.
 - Guardar sólo lo necesario (las notas de clase no deberían incluir datos sensibles).
-- Definir cuánto tiempo se conservan los datos de alumnos archivados y cómo se atienden las
-  peticiones de acceso o supresión (hoy los alumnos no se borran desde el panel, sólo se archivan).
+- Definir cuánto tiempo se conservan los datos de alumnos archivados. La supresión ya se puede
+  hacer desde el panel (ver arriba); el acceso (darle a un alumno sus datos) se hace hoy a mano
+  con el CSV y su ficha.
 - Las copias de seguridad dependen del plan de Supabase (ver `DEPLOYMENT.md`).
 
 ## Formulario de contacto público

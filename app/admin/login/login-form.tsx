@@ -8,11 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createBrowserSupabase } from '@/lib/supabase/client'
+import { safeNext } from '@/lib/admin/mfa'
 
-export function safeNext(next: string | null) {
-  // Sólo rutas internas del panel (evita redirecciones abiertas).
-  return next && /^\/admin(?:[/?]|$)/.test(next) ? next : '/admin'
-}
 
 export function LoginForm() {
   const router = useRouter()

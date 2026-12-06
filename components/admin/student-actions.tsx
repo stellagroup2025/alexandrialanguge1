@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Archive, ArchiveRestore, Euro, Loader2, MessageCircle, MoreHorizontal, Package, Pause, Pencil, Play, Scale, Undo2 } from 'lucide-react'
+import { Archive, ArchiveRestore, Euro, Loader2, MessageCircle, MoreHorizontal, Package, Pause, Pencil, Play, Scale, Trash2, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { setStudentStatusAction } from '@/app/admin/actions/students'
+import { eraseStudentDataAction, setStudentStatusAction } from '@/app/admin/actions/students'
 import { adjustmentAction, refundAction, sellPackageAction } from '@/app/admin/actions/payments'
 import { PAYMENT_METHOD_LABEL, RECEIVED_METHODS, type PaymentMethod, type StudentStatus } from '@/lib/admin/labels'
 import { formatCents } from '@/lib/admin/money'
@@ -25,11 +25,12 @@ import { Field, MoneyInput, NativeSelect, newIdempotencyKey, Notice, Sheet } fro
 import { useServerAction } from './use-server-action'
 import { WhatsAppDialog } from './whatsapp-dialog'
 
-type Kind = 'pay' | 'wa' | 'edit' | 'package' | 'adjust' | 'refund' | null
+type Kind = 'pay' | 'wa' | 'edit' | 'package' | 'adjust' | 'refund' | 'erase' | null
 
 export function StudentActions({
   student,
   status,
+  erased = false,
   balanceCents,
   creditCents,
   packages,
@@ -37,6 +38,8 @@ export function StudentActions({
 }: {
   student: StudentFormValues & { id: string; preferred_payment_method: PaymentMethod | null }
   status: StudentStatus
+  /** Datos personales ya borrados (derecho de supresión). */
+  erased?: boolean
   balanceCents: number
   creditCents: number
   packages: { id: string; name: string; sessions: number; price_cents: number; valid_days: number | null }[]
@@ -88,7 +91,7 @@ export function StudentActions({
               <Pause /> Poner en pausa
             </DropdownMenuItem>
           )}
-          {status !== 'active' && (
+          {status !== 'active' && !erased && (
             <DropdownMenuItem onSelect={() => setStatus('active')}>
               {status === 'archived' ? <ArchiveRestore /> : <Play />} {status === 'archived' ? 'Recuperar' : 'Reactivar'}
             </DropdownMenuItem>
@@ -96,6 +99,11 @@ export function StudentActions({
           {status !== 'archived' && (
             <DropdownMenuItem onSelect={() => setStatus('archived')} className='text-red-700 focus:text-red-700'>
               <Archive /> Archivar
+            </DropdownMenuItem>
+          )}
+          {status === 'archived' && !erased && (
+            <DropdownMenuItem onSelect={() => setDialog('erase')} className='text-red-700 focus:text-red-700'>
+              <Trash2 /> Borrar datos personales
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -125,6 +133,7 @@ export function StudentActions({
       {dialog === 'package' && <SellPackageDialog studentId={student.id} packages={packages} onOpenChange={close} />}
       {dialog === 'adjust' && <AdjustmentDialog studentId={student.id} onOpenChange={close} />}
       {dialog === 'refund' && <RefundDialog studentId={student.id} creditCents={creditCents} onOpenChange={close} />}
+      {dialog === 'erase' && <EraseDialog studentId={student.id} name={student.first_name} onOpenChange={close} />}
     </div>
   )
 }
@@ -323,6 +332,47 @@ function RefundDialog({ studentId, creditCents, onOpenChange }: { studentId: str
           disabled={pending || !amount || amount > creditCents || reason.trim().length < 3}
         >
           {pending && <Loader2 className='animate-spin' />} Registrar devolución
+        </Button>
+      </div>
+    </Sheet>
+  )
+}
+
+/** Borrado de datos personales (derecho de supresión). Irreversible: se pide escribir BORRAR. */
+function EraseDialog({ studentId, name, onOpenChange }: { studentId: string; name: string; onOpenChange: (o: boolean) => void }) {
+  const [confirm, setConfirm] = useState('')
+  const { run, pending } = useServerAction()
+
+  async function submit() {
+    const r = await run(() => eraseStudentDataAction({ id: studentId, confirm: confirm.trim() }), {
+      success: 'Datos personales borrados.',
+    })
+    if (r?.ok) onOpenChange(false)
+  }
+
+  return (
+    <Sheet open onOpenChange={(o) => !pending && onOpenChange(o)} title='Borrar datos personales' description={name}>
+      <div className='space-y-3 text-sm'>
+        <p>Para cuando un alumno pide que se borren sus datos. Se borran para siempre:</p>
+        <ul className='list-disc pl-5 space-y-0.5'>
+          <li>nombre (pasa a «Alumno borrado»), teléfono, email, objetivos y notas privadas;</li>
+          <li>datos del responsable de pago y enlace de videollamada;</li>
+          <li>notas de sus clases, mensajes de WhatsApp registrados y conexiones a la videollamada.</li>
+        </ul>
+        <p>
+          Se conservan, sin nombre, las fechas e importes de clases, cargos y pagos (los necesitas para tus cuentas).
+        </p>
+        <Notice tone='danger'>No se puede deshacer. Las copias de seguridad de Supabase los guardan unos días más hasta que caducan.</Notice>
+        <Field label='Escribe BORRAR para confirmar' htmlFor='erase-confirm'>
+          <Input id='erase-confirm' value={confirm} onChange={(e) => setConfirm(e.target.value)} className='h-11' autoComplete='off' />
+        </Field>
+        <Button
+          variant='destructive'
+          className='w-full h-11 rounded-full'
+          disabled={pending || confirm.trim() !== 'BORRAR'}
+          onClick={submit}
+        >
+          {pending ? <Loader2 className='animate-spin' aria-hidden /> : <Trash2 aria-hidden />} Borrar para siempre
         </Button>
       </div>
     </Sheet>

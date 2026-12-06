@@ -8,15 +8,19 @@ import { PanelSheet } from '@/components/admin/panel-sheet'
 import { Section } from '@/components/admin/ui'
 import { Button } from '@/components/ui/button'
 import { VideoSettings } from '@/components/admin/video-settings'
+import { MfaSettings } from '@/components/admin/mfa-settings'
+import { mfaMode } from '@/lib/admin/mfa'
 import { loadVideoStatus } from '@/lib/integrations/service'
 
 export async function SettingsPanel({ ctx, flash }: { ctx: AdminContext; flash: { video?: string; msg?: string } }) {
-  const [templates, packages, timeOff, video] = await Promise.all([
+  const [templates, packages, timeOff, video, factors] = await Promise.all([
     ctx.supabase.from('message_templates').select('key, name, body').eq('workspace_id', ctx.workspaceId).order('name'),
     ctx.supabase.from('packages').select('id, name, sessions, price_cents, valid_days, active').eq('workspace_id', ctx.workspaceId).order('sessions'),
     ctx.supabase.from('time_off').select('id, starts_on, ends_on, reason').eq('workspace_id', ctx.workspaceId).gte('ends_on', todayIso(ctx.timezone)).order('starts_on'),
     loadVideoStatus(ctx),
+    ctx.supabase.auth.mfa.listFactors(),
   ])
+  const factorId = factors.data?.totp[0]?.id ?? null
 
   return (
     <PanelSheet title='Ajustes' description={`Zona horaria: ${ctx.timezone}`}>
@@ -50,6 +54,7 @@ export async function SettingsPanel({ ctx, flash }: { ctx: AdminContext; flash: 
           <p>
             Sesión iniciada como <span className='font-medium'>{ctx.email}</span>
           </p>
+          <MfaSettings factorId={factorId} mode={mfaMode()} />
           <div className='flex flex-wrap gap-2'>
             <Button asChild variant='outline' className='h-10 rounded-full'>
               <Link href='/admin/restablecer'>

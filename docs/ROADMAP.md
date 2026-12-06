@@ -11,6 +11,8 @@
 - [x] Fase 6 (parcial) — Manifest instalable (sin service worker, por decisión).
 - [x] Rediseño: una sola pantalla (calendario) con paneles encima, a petición de la propietaria.
 - [x] Fase 7 (parcial) — Vitest, Playwright, pgTAP, ESLint del panel, build, documentación.
+- [x] Seguridad antes de datos reales: verificación en dos pasos exigida en la base de datos,
+      registros e historial sin datos personales, borrado de datos de un alumno.
 - [x] Zoom / Google Meet preparados: sala fija por alumno y asistencia en la clase (falta conectar
       la cuenta de la profesora; ver `INTEGRATIONS.md`).
 
@@ -21,6 +23,9 @@
 - [ ] Crear el proyecto de Supabase en la UE, aplicar migraciones y crear la cuenta (requiere
       autorización y decisión de plan; ver `DEPLOYMENT.md`).
 - [ ] SMTP propio para los emails de recuperación.
+- [ ] Cabeceras extra en `/admin` (HSTS, Content-Security-Policy): comprobar al desplegar cuáles
+      pone ya Vercel.
+- [ ] Decidir cuánto tiempo se guarda el historial y los alumnos archivados, y automatizar el borrado.
 - [ ] Revisión de privacidad (ver `SECURITY.md` → RGPD).
 - [ ] **Formulario de contacto público**: hoy no envía nada. Conectarlo a `leads` (Server Action con
       Zod, límite de envíos y aviso de privacidad) sin cambiar su diseño. Requiere aprobación porque

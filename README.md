@@ -40,6 +40,8 @@ NEXT_DIST_DIR=.next-panel npx next dev -p 3100
 | `npm run lint` / `lint:panel` | ESLint de todo / sólo del panel |
 | `npm run db:types` | Regenera `lib/supabase/database.types.ts` |
 | `npm run admin:create` | Crea la cuenta de administración (ver `docs/DEPLOYMENT.md`) |
+| `node scripts/reset-mfa.mjs <email>` | Quita la verificación en dos pasos si se pierde el móvil (ver `docs/SECURITY.md`) |
+| `node scripts/zoom-evento-simulado.mjs` | Envía eventos de Zoom simulados al webhook local |
 
 ## Documentación
 

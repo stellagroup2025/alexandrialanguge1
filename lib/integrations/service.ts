@@ -1,6 +1,7 @@
 import 'server-only'
 import type { AdminContext } from '@/lib/admin/context'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { redactForLog } from '@/lib/admin/errors'
 import { IntegrationError, missingEnv, PROVIDER_LABEL, VIDEO_PROVIDERS, type VideoProvider } from './config'
 import { googleCreateSpace, googleListConferences, googleListParticipants, meetParticipantToRow } from './google'
 import { getAccessToken, setConnectionError } from './store'
@@ -198,6 +199,6 @@ export async function syncGoogleAttendance(workspaceId: string, opts: { force?: 
 /** Mensaje para la profesora a partir de un error de integración (sin detalles internos). */
 export function integrationErrorMessage(e: unknown): string {
   if (e instanceof IntegrationError) return e.message
-  console.error('[video]', e instanceof Error ? e.message : e)
+  console.error('[video]', redactForLog(e))
   return 'No se ha podido completar con el servicio de videollamadas. Inténtalo de nuevo.'
 }

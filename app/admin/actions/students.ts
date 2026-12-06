@@ -171,3 +171,16 @@ export async function setStudentStatusAction(input: { id: string; status: 'activ
     return { ok: true }
   })
 }
+
+/**
+ * Derecho de supresión: borra nombre, contacto, notas y mensajes de un alumno
+ * ARCHIVADO. Se conservan importes y fechas de clases, cargos y pagos.
+ * No se puede deshacer.
+ */
+export async function eraseStudentDataAction(input: { id: string; confirm: string }) {
+  const schema = z.object({ id: uuid, confirm: z.literal('BORRAR', { errorMap: () => ({ message: 'Escribe BORRAR para confirmar.' }) }) })
+  return runAction(schema, input, async (ctx, d) => {
+    const { error } = await ctx.supabase.rpc('erase_student_personal_data', { p_student_id: d.id })
+    return error ? fail(error) : { ok: true }
+  })
+}

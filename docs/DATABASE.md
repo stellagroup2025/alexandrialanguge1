@@ -54,7 +54,9 @@ Vistas (`security_invoker`, respetan RLS): `charge_balances`, `payment_balances`
 
 ## Funciones (RPC)
 
-Todas comprueban pertenencia, bloquean al alumno y registran auditoría. Las que aceptan
+La pertenencia (`private.is_member`) exige además la verificación en dos pasos (`aal2`) a
+quien la tenga activada (`private.mfa_satisfied`). Todas comprueban pertenencia, bloquean al
+alumno y registran auditoría. Las que aceptan
 `p_idempotency_key` devuelven la misma respuesta si se repite la llamada.
 
 | Función | Uso |
@@ -63,6 +65,7 @@ Todas comprueban pertenencia, bloquean al alumno y registran auditoría. Las que
 | `reopen_lesson` | Deshace una finalización (anula cargo/pago generados, devuelve la sesión del bono) |
 | `record_payment` | Registra un cobro (opcionalmente asociado a un cargo) |
 | `void_payment`, `void_charge` | Anulan con motivo |
+| `erase_student_personal_data` | Derecho de supresión de un alumno archivado (ver `SECURITY.md`); marca `students.erased_at` |
 | `add_adjustment` | Ajuste firmado o saldo inicial |
 | `refund_credit` | Devuelve saldo a favor |
 | `sell_package` | Vende un bono (cargo + pago opcional) |

@@ -4,9 +4,9 @@
 
 | Tipo | Comando | Resultado |
 | --- | --- | --- |
-| Unitarias (Vitest) | `npm test` | 72/72 |
-| Base de datos (pgTAP) | `npm run test:db` | 57/57 |
-| Extremo a extremo (Playwright) | `npm run test:e2e` | 16/16 |
+| Unitarias (Vitest) | `npm test` | 79/79 |
+| Base de datos (pgTAP) | `npm run test:db` | 77/77 |
+| Extremo a extremo (Playwright) | `npm run test:e2e` | 18/18 |
 | Tipos | `npm run typecheck` | Sólo fallan 6 errores previos en `components/loading-indicator.tsx` (no usado) |
 | Lint del panel | `npm run lint:panel` | Sin errores ni avisos |
 | Lint completo | `npm run lint` | 17 errores y 4 avisos, todos en archivos públicos previos |
@@ -21,6 +21,9 @@
   ambiguos como `12,345`), formato, normalización de teléfonos, enlaces `wa.me`, plantillas, CSV
   (inyección de fórmulas, BOM), periodos de informes.
 - `lesson-logic.test.ts`: opción de cobro precargada y estados de cobro/clase.
+- `security.test.ts`: los registros no llevan emails, teléfonos ni valores de Postgres (sin
+  confundir fechas o ids); modo de verificación (obligatoria por defecto); qué pantalla toca
+  según el nivel de la sesión; redirecciones sólo dentro del panel.
 - `video.test.ts`: cifrado de tokens (ida y vuelta, manipulación, clave equivocada); variables que
   faltan; OAuth de Zoom y Google con respuestas simuladas (cabeceras, permiso retirado →
   reconectar, se conserva el refresh token); firma HMAC del webhook de Zoom (correcta, secreto o
@@ -29,6 +32,12 @@
   «No se conectó» sólo con datos de toda la clase).
 
 ## Base de datos — `supabase/tests/*.sql`
+
+`security_test.sql`: con un factor verificado y sesión sólo con contraseña (`aal1`) no se ven
+alumnos, academia ni pagos y no se pueden registrar pagos; con `aal2` sí; otra usuaria sin factor
+sigue entrando; el historial guarda «(cambiado)» sin el teléfono y ningún registro contiene datos
+personales; borrar datos sólo de archivados, conserva cargos y pagos, es idempotente y anónimo no
+puede.
 
 `video_test.sql`: la profesora ve su conexión y la asistencia; los tokens son ilegibles desde el
 cliente; el cliente no puede inventar asistencias, desconectar ni cambiar la cuenta; otro espacio
@@ -65,6 +74,11 @@ npm run test:e2e
   falsas; eventos firmados de entrada/salida en la sala de Ana → la clase muestra
   «Se conectó · 45 min»; de reuniones ajenas no se guarda nada. Se salta si faltan en
   `.env.local` las variables de prueba (ver `INTEGRATIONS.md` → Simulación).
+- `seguridad.spec.ts`: activar la verificación desde Ajustes con el QR (el código se calcula como
+  lo haría el móvil), la API con sólo contraseña devuelve 0 alumnos y con código sí, al volver a
+  entrar se pide el código (uno incorrecto se rechaza) y se respeta el enlace de destino; borrar
+  los datos de un alumno archivado (pide escribir BORRAR) sin rastro en el historial. Tarda ~1 min
+  porque cada código nuevo espera al siguiente intervalo de 30 s.
 - `acceso.spec.ts` también comprueba que, con sesión, `/admin/login?error=…` no rebota al panel.
 
 `global-setup.ts` espera a que la API de Supabase responda: justo después de `supabase db reset`
