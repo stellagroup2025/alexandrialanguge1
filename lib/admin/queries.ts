@@ -303,6 +303,32 @@ export async function loadAdminData(ctx: AdminContext) {
 export type DunningInfo = { detalle: string; lastReminderAt: string | null }
 
 /** Para el recobro: detalle de lo pendiente y último recordatorio de pago de cada alumno. */
+/** Cargos abiertos de cada alumno, con su descripción (para resúmenes y recobro). */
+export async function loadOpenCharges(ctx: AdminContext, studentIds: string[]): Promise<Map<string, OpenCharge[]>> {
+  const out = new Map<string, OpenCharge[]>()
+  if (studentIds.length === 0) return out
+  const open = await ctx.supabase
+    .from('charge_balances')
+    .select('charge_id, student_id, open_cents, due_date')
+    .eq('workspace_id', ctx.workspaceId)
+    .in('student_id', studentIds)
+    .is('voided_at', null)
+    .gt('open_cents', 0)
+  if (open.error) throw open.error
+  const chargeIds = (open.data ?? []).map((c) => c.charge_id as string)
+  const { data: desc, error } = chargeIds.length
+    ? await ctx.supabase.from('charges').select('id, description').in('id', chargeIds)
+    : { data: [] as { id: string; description: string }[], error: null }
+  if (error) throw error
+  const descBy = new Map((desc ?? []).map((c) => [c.id, c.description]))
+  for (const c of open.data ?? []) {
+    const list = out.get(c.student_id as string) ?? []
+    list.push({ description: descBy.get(c.charge_id as string) ?? 'Pendiente', due_date: c.due_date ?? '', open_cents: c.open_cents ?? 0 })
+    out.set(c.student_id as string, list)
+  }
+  return out
+}
+
 export async function loadDunning(ctx: AdminContext, studentIds: string[]): Promise<Map<string, DunningInfo>> {
   const out = new Map<string, DunningInfo>()
   if (studentIds.length === 0) return out

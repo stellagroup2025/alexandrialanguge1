@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/admin/context'
 import { addDays, addMonths, dayRangeUtc, isIsoDate, localRangeUtc, startOfMonth, startOfWeek, todayIso } from '@/lib/admin/dates'
 import { formatCents } from '@/lib/admin/money'
 import { calendarHref, panelHref, studentHref } from '@/lib/admin/panel-href'
+import { cashSummaryDue } from '@/lib/admin/cash-summary'
 import { ensureSeriesHorizon, loadAdminData, loadLessons, loadPackageRemaining, loadTimeOff } from '@/lib/admin/queries'
 import { AdminDataProvider } from '@/components/admin/admin-data'
 import { Calendar, type CalendarView } from '@/components/admin/calendar'
@@ -112,6 +113,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   else if (sp.panel === 'importar') panel = <ImportPanel />
 
   const newLeadsCount = newLeads.count ?? 0
+  const cashDue =
+    ctx.seesAll && !!ctx.settings.cash_collector_phone && cashSummaryDue(today, ctx.settings.cash_summary_sent_on)
 
   return (
     <AdminDataProvider value={adminData}>
@@ -134,6 +137,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         <Chip href={panelHref(sp, 'cobros')} tone='success' icon={Euro}>
           Cobrado este mes {formatCents(receivedMonth)}
         </Chip>
+        {cashDue && (
+          <Chip href={panelHref(sp, 'cobros', { efectivo: '1' })} tone='warning' icon={Wallet}>
+            Enviar resumen de efectivo a {ctx.settings.cash_collector_name}
+          </Chip>
+        )}
         {missingMonthly > 0 && (
           <Chip href={panelHref(sp, 'cobros')} tone='warning' icon={Euro}>
             {missingMonthly} mensualidad{missingMonthly > 1 ? 'es' : ''} por generar

@@ -3,13 +3,15 @@ import { ChevronDown, Download } from 'lucide-react'
 import type { AdminContext } from '@/lib/admin/context'
 import { BILLING_MODE_LABEL, PAYMENT_METHOD_LABEL, studentName, type PaymentMethod } from '@/lib/admin/labels'
 import { formatCents } from '@/lib/admin/money'
-import { addDays, dayRangeUtc, formatDateNumeric, formatDateTime, localRangeUtc, startOfMonth, todayIso } from '@/lib/admin/dates'
+import { addDays, dayRangeUtc, formatDateNumeric, formatMonthYear, formatDateTime, localRangeUtc, startOfMonth, todayIso } from '@/lib/admin/dates'
 import { lessonsSummary, sortBillingRows, type StudentBillingState } from '@/lib/admin/student-billing'
 import { resolvePeriod } from '@/lib/admin/periods'
 import { panelHref, studentHref } from '@/lib/admin/panel-href'
 import { BillingSetup, type BillingRow } from '@/components/admin/billing-setup'
 import { DebtActions, DunningButton, GenerateMonthlyButton, type Debtor } from '@/components/admin/billing-widgets'
-import { loadDunning } from '@/lib/admin/queries'
+import { loadDunning, loadOpenCharges } from '@/lib/admin/queries'
+import { buildCashSummary, cashTotal, summaryMonth } from '@/lib/admin/cash-summary'
+import { CashSummaryButton } from '@/components/admin/cash-collector'
 import { reminderAge } from '@/lib/admin/dunning'
 import { PanelSheet } from '@/components/admin/panel-sheet'
 import { VoidButton } from '@/components/admin/void-button'
@@ -154,6 +156,18 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
         }
       }),
   )
+  // Efectivo que recoge otra persona: lo que debe cada alumno que paga en efectivo.
+  const collector = ctx.seesAll && ctx.settings.cash_collector_name && ctx.settings.cash_collector_phone
+    ? { name: ctx.settings.cash_collector_name, phone: ctx.settings.cash_collector_phone }
+    : null
+  const cashStudents = collector ? students.filter((st) => st.preferred_payment_method === 'cash') : []
+  const cashCharges = await loadOpenCharges(ctx, cashStudents.map((st) => st.id))
+  const cashList = cashStudents.map((st) => ({ name: studentName(st), charges: cashCharges.get(st.id) ?? [] }))
+  const cashMonth = summaryMonth(today)
+  const cashText = collector ? buildCashSummary({ collectorName: collector.name, month: cashMonth, students: cashList }) : ''
+  const cashOwing = cashList.filter((c) => c.charges.length > 0).length
+  const cashUnfinished = cashStudents.reduce((a, st) => a + (count.get(st.id)?.unfinished ?? 0), 0)
+
   const unfinishedTotal = perStudent.reduce((a, r) => a + r.unfinished, 0)
   const unfinishedCentsTotal = perStudent.reduce((a, r) => a + r.unfinishedCents, 0)
   const totalPending = debtors.reduce((a, d) => a + (d.open_cents ?? 0), 0)
@@ -214,6 +228,28 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
       </div>
 
       {(monthlyStudents.count ?? 0) > 0 && <GenerateMonthlyButton month={startOfMonth(today)} missing={missingMonthly} />}
+
+      {collector && (
+        <div className='flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white px-4 py-3'>
+          <div className='min-w-0 text-sm'>
+            <p className='font-medium'>Efectivo que recoge {collector.name}</p>
+            <p className='text-muted-foreground'>
+              {cashOwing
+                ? `${formatCents(cashTotal(cashList))} de ${cashOwing} ${cashOwing === 1 ? 'alumno' : 'alumnos'} · resumen de ${formatMonthYear(cashMonth)}`
+                : `Nada pendiente en efectivo · ${cashStudents.length} ${cashStudents.length === 1 ? 'alumno paga' : 'alumnos pagan'} en efectivo`}
+              {cashUnfinished > 0 && <span className='text-amber-700'> · {cashUnfinished} sin finalizar</span>}
+            </p>
+          </div>
+          <CashSummaryButton
+            collectorName={collector.name}
+            collectorPhone={collector.phone}
+            text={cashText}
+            totalCents={cashTotal(cashList)}
+            unfinished={cashUnfinished}
+            defaultOpen={sp.efectivo === '1'}
+          />
+        </div>
+      )}
 
       <Section
         title='Por alumno'
