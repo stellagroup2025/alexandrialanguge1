@@ -4,9 +4,11 @@ import { panelHref } from '@/lib/admin/panel-href'
 import { PanelSheet } from '@/components/admin/panel-sheet'
 import { LeadCard } from '@/components/admin/lead-card'
 import { EmptyState } from '@/components/admin/ui'
+import { getI18n } from '@/lib/i18n/server'
 
 /** Mensajes del formulario de contacto de la web. Archivados aparte (?p=archivados). */
 export async function LeadsPanel({ ctx, sp }: { ctx: AdminContext; sp: Record<string, string | undefined> }) {
+  const { t } = await getI18n()
   const archived = sp.p === 'archivados'
   let q = ctx.supabase
     .from('leads')
@@ -26,11 +28,11 @@ export async function LeadsPanel({ ctx, sp }: { ctx: AdminContext; sp: Record<st
     >
       <div className='mb-3 text-sm'>
         <Link href={panelHref(sp, 'contactos', archived ? {} : { p: 'archivados' })} scroll={false} className='text-sky-700 underline underline-offset-2'>
-          {archived ? 'Ver los contactos activos' : 'Ver archivados'}
+          {archived ? t('Ver los contactos activos') : t('Ver archivados')}
         </Link>
       </div>
       {leads.length === 0 ? (
-        <EmptyState>{archived ? 'No hay contactos archivados.' : 'Aún no ha llegado ningún mensaje desde la web.'}</EmptyState>
+        <EmptyState>{archived ? t('No hay contactos archivados.') : t('Aún no ha llegado ningún mensaje desde la web.')}</EmptyState>
       ) : (
         <ul className='space-y-2'>
           {leads.map((l) => (

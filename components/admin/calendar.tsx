@@ -6,7 +6,6 @@ import { ChevronLeft, ChevronRight, Plus, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
-  WEEKDAYS,
   addDays,
   addMonths,
   formatDayLong,
@@ -15,13 +14,16 @@ import {
   formatTime,
   startOfMonth,
   startOfWeek,
+  weekdays,
   zonedParts,
 } from '@/lib/admin/dates'
 import { lessonPaymentState, lessonStatusState } from '@/lib/admin/lesson-logic'
 import { formatCents } from '@/lib/admin/money'
 import { studentName } from '@/lib/admin/labels'
 import type { LessonView } from '@/lib/admin/queries'
+import { interpolate, type T } from '@/lib/i18n/core'
 import { useAdminData } from './admin-data'
+import { useI18n } from './i18n'
 import { LessonCard } from './lesson-card'
 import { LessonFormDialog } from './lesson-form-dialog'
 import { usePanelLinks } from './panel-sheet'
@@ -35,18 +37,79 @@ const PX_PER_MIN = 0.9 // 54 px por hora
 const SLOT_MIN = 30
 
 /** Aspecto de cada clase en el calendario: color + texto (nunca sólo color). */
-function blockLook(l: LessonView) {
-  if (l.status === 'cancelled') return { cls: 'bg-zinc-50 border-zinc-200 text-zinc-500 line-through', label: 'Cancelada' }
-  if (l.status === 'no_show') return { cls: 'bg-red-50 border-red-300 text-red-900', label: 'No asistió' }
+function blockLook(l: LessonView, t: T = (s, v) => interpolate(s, v)) {
+  if (l.status === 'cancelled') return { cls: 'bg-zinc-50 border-zinc-200 text-zinc-500 line-through', label: t('Cancelada') }
+  if (l.status === 'no_show') return { cls: 'bg-red-50 border-red-300 text-red-900', label: t('No asistió') }
   if (l.status === 'completed') {
     const pay = lessonPaymentState({ status: l.status, billing: l.billing, billingMode: l.student.billing_mode, charge: l.charge })
     if (pay.tone === 'warning')
-      return { cls: 'bg-amber-50 border-amber-300 text-amber-950', label: `${pay.label}${l.charge ? ` ${formatCents(l.charge.open_cents)}` : ''}` }
-    return { cls: 'bg-emerald-50 border-emerald-300 text-emerald-950', label: `✓ ${pay.label}` }
+      return { cls: 'bg-amber-50 border-amber-300 text-amber-950', label: `${t(pay.label)}${l.charge ? ` ${formatCents(l.charge.open_cents)}` : ''}` }
+    return { cls: 'bg-emerald-50 border-emerald-300 text-emerald-950', label: `✓ ${t(pay.label)}` }
   }
   const st = lessonStatusState(l.status, l.starts_at)
-  if (st.label === 'Sin finalizar') return { cls: 'bg-amber-50 border-amber-400 border-dashed text-amber-950', label: 'Sin finalizar' }
-  return { cls: 'bg-white border-primary/40 text-foreground', label: l.confirmation_status === 'confirmed' ? 'Confirmada' : formatCents(l.price_cents) }
+  if (st.label === 'Sin finalizar') return { cls: 'bg-amber-50 border-amber-400 border-dashed text-amber-950', label: t('Sin finalizar') }
+  return { cls: 'bg-white border-primary/40 text-foreground', label: l.confirmation_status === 'confirmed' ? t('Confirmada') : formatCents(l.price_cents) }
+}
+
+/** Un bloque del calendario: una clase o, si es en grupo, las de todos sus alumnos. */
+type CalItem = LessonView & { members?: LessonView[] }
+
+/** Junta en un bloque las clases del mismo grupo a la misma hora. */
+function mergeGroups(lessons: LessonView[]): CalItem[] {
+  const out: CalItem[] = []
+  const groups = new Map<string, LessonView[]>()
+  for (const l of lessons) {
+    if (!l.group_id) {
+      out.push(l)
+      continue
+    }
+    const key = `${l.group_id}|${l.starts_at}`
+    const g = groups.get(key)
+    if (g) g.push(l)
+    else {
+      const list = [l]
+      groups.set(key, list)
+      out.push({ ...l, members: list })
+    }
+  }
+  return out.map((it) => {
+    if (!it.members) return it
+    if (it.members.length < 2) return { ...it.members[0] }
+    const members = [...it.members].sort((a, b) => a.student.first_name.localeCompare(b.student.first_name, 'es'))
+    const active = members.filter((m) => m.status !== 'cancelled')
+    // El bloque ocupa lo que dure la más larga del grupo.
+    return { ...members[0], members, status: active.length ? active[0].status : 'cancelled', duration_min: Math.max(...members.map((m) => m.duration_min)) }
+  })
+}
+
+/** Nombre del bloque: el alumno o «Grupo: Ana, Luis…». */
+function itemName(l: CalItem, full = false, t: T = (s, v) => interpolate(s, v)) {
+  if (l.members) {
+    const names = l.members.filter((m) => m.status !== 'cancelled').map((m) => m.student.first_name)
+    return t('Grupo: {names}', { names: (names.length ? names : l.members.map((m) => m.student.first_name)).join(', ') })
+  }
+  return full ? studentName(l.student) : l.student.first_name
+}
+
+/** Aspecto de un grupo: manda lo que pide acción (sin finalizar, pendiente de cobro). */
+function itemLook(l: CalItem, t: T = (s, v) => interpolate(s, v)) {
+  if (!l.members) return blockLook(l, t)
+  const active = l.members.filter((m) => m.status !== 'cancelled')
+  if (!active.length) return { cls: blockLook(l.members[0], t).cls, label: t('Cancelada') }
+  const looks = active.map((m) => blockLook(m, t))
+  const unfinishedLabel = t('Sin finalizar')
+  const unfinished = looks.filter((x) => x.label === unfinishedLabel).length
+  if (unfinished)
+    return {
+      ...looks.find((x) => x.label === unfinishedLabel)!,
+      label: t('Sin finalizar ({n}/{total})', { n: unfinished, total: active.length }),
+    }
+  const pending = looks.filter((x) => x.cls.includes('amber')).length
+  if (pending) return { ...looks.find((x) => x.cls.includes('amber'))!, label: t('{n} por cobrar', { n: pending }) }
+  if (active.every((m) => m.status === 'completed' || m.status === 'no_show'))
+    return { ...looks[0], label: t('✓ Grupo de {n}', { n: active.length }) }
+  const total = active.reduce((a, m) => a + m.price_cents, 0)
+  return { cls: looks[0].cls, label: t('{n} alumnos · {amount}', { n: active.length, amount: formatCents(total) }) }
 }
 
 function minutesOf(iso: string, tz: string) {
@@ -54,10 +117,10 @@ function minutesOf(iso: string, tz: string) {
   return h * 60 + m
 }
 
-type Placed = { lesson: LessonView; start: number; end: number; lane: number; lanes: number }
+type Placed = { lesson: CalItem; start: number; end: number; lane: number; lanes: number }
 
 /** Reparte en carriles las clases que se solapan para que no se tapen. */
-function layoutDay(lessons: LessonView[], tz: string): Placed[] {
+function layoutDay(lessons: CalItem[], tz: string): Placed[] {
   const items: Placed[] = lessons
     .map((l) => {
       const start = minutesOf(l.starts_at, tz)
@@ -106,20 +169,22 @@ export function Calendar({
   const data = useAdminData()
   const tz = data.timezone
   const links = usePanelLinks()
+  const { t, lang } = useI18n()
   const [openLessonId, setOpenLessonId] = useState<string | null>(null)
   const [slot, setSlot] = useState<{ date: string; time: string } | null>(null)
   const [newStudentSlot, setNewStudentSlot] = useState<{ date: string; time: string } | null>(null)
 
+  const items = useMemo(() => mergeGroups(lessons), [lessons])
   const byDay = useMemo(() => {
-    const map = new Map<string, LessonView[]>()
-    for (const l of lessons) {
+    const map = new Map<string, CalItem[]>()
+    for (const l of items) {
       const d = zonedParts(l.starts_at, tz).date
       map.set(d, [...(map.get(d) ?? []), l])
     }
     return map
-  }, [lessons, tz])
+  }, [items, tz])
   const offOn = (d: string) => timeOff.find((t) => d >= t.starts_on && d <= t.ends_on)
-  const openLesson = lessons.find((l) => l.id === openLessonId) ?? null
+  const openLesson = items.find((l) => l.id === openLessonId) ?? null
 
   const weekStart = startOfWeek(day)
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
@@ -179,20 +244,26 @@ export function Calendar({
         </>
       )}
 
-      <p className='mt-2 text-xs text-muted-foreground'>Toca una clase para gestionarla o un hueco libre para crear una.</p>
+      <p className='mt-2 text-xs text-muted-foreground'>{t('Toca una clase para gestionarla o un hueco libre para crear una.')}</p>
 
       {openLesson && (
         <Sheet
           open
           onOpenChange={(o) => !o && setOpenLessonId(null)}
-          title={`${formatDayLong(zonedParts(openLesson.starts_at, tz).date)} · ${formatTime(openLesson.starts_at, tz)}`}
+          title={`${formatDayLong(zonedParts(openLesson.starts_at, tz).date, lang)} · ${formatTime(openLesson.starts_at, tz)}`}
         >
-          <LessonCard lesson={openLesson} />
-          <Button asChild variant='ghost' className='h-11 rounded-full w-full'>
-            <Link href={links.student(openLesson.student.id)} scroll={false} onClick={() => setOpenLessonId(null)}>
-              <User aria-hidden /> Ver todo sobre {openLesson.student.first_name}
-            </Link>
-          </Button>
+          {openLesson.members ? (
+            <GroupCard members={openLesson.members} />
+          ) : (
+            <>
+              <LessonCard lesson={openLesson} />
+              <Button asChild variant='ghost' className='h-11 rounded-full w-full'>
+                <Link href={links.student(openLesson.student.id)} scroll={false} onClick={() => setOpenLessonId(null)}>
+                  <User aria-hidden /> {t('Ver todo sobre {name}', { name: openLesson.student.first_name })}
+                </Link>
+              </Button>
+            </>
+          )}
         </Sheet>
       )}
 
@@ -228,7 +299,7 @@ export function Calendar({
         type='button'
         onClick={() => setSlot({ date: day >= today ? day : today, time: '17:00' })}
         className='md:hidden fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center'
-        aria-label='Nueva clase'
+        aria-label={t('Nueva clase')}
       >
         <Plus className='h-6 w-6' aria-hidden />
       </button>
@@ -238,6 +309,7 @@ export function Calendar({
 
 function Toolbar({ view, day, today, onNew }: { view: CalendarView; day: string; today: string; onNew: () => void }) {
   const links = usePanelLinks()
+  const { t, lang } = useI18n()
   const weekStart = startOfWeek(day)
   const v = view === 'auto' ? undefined : view
   const go = (d: string) => links.calendar({ v, d: d === today ? undefined : d })
@@ -247,19 +319,19 @@ function Toolbar({ view, day, today, onNew }: { view: CalendarView; day: string;
   const stepWeek = (n: number) => go(addDays(day, 7 * n))
   const stepMonth = (n: number) => go(addMonths(startOfMonth(day), n))
 
-  const weekTitle = `${formatDayShort(weekStart)} – ${formatDayShort(addDays(weekStart, 6))}`
+  const weekTitle = `${formatDayShort(weekStart, lang)} – ${formatDayShort(addDays(weekStart, 6), lang)}`
   const title =
-    view === 'mes' ? formatMonthYear(day) : view === 'dia' ? formatDayLong(day) : view === 'semana' ? weekTitle : null
+    view === 'mes' ? formatMonthYear(day, lang) : view === 'dia' ? formatDayLong(day, lang) : view === 'semana' ? weekTitle : null
 
   const arrows = (prev: string, next: string, cls?: string) => (
     <div className={cn('flex gap-1', cls)}>
       <Button asChild variant='outline' size='icon' className='h-10 w-10 rounded-full'>
-        <Link href={prev} scroll={false} aria-label='Anterior'>
+        <Link href={prev} scroll={false} aria-label={t('Anterior')}>
           <ChevronLeft aria-hidden />
         </Link>
       </Button>
       <Button asChild variant='outline' size='icon' className='h-10 w-10 rounded-full'>
-        <Link href={next} scroll={false} aria-label='Siguiente'>
+        <Link href={next} scroll={false} aria-label={t('Siguiente')}>
           <ChevronRight aria-hidden />
         </Link>
       </Button>
@@ -277,7 +349,7 @@ function Toolbar({ view, day, today, onNew }: { view: CalendarView; day: string;
         aria-current={active ? 'page' : undefined}
         className={cn('rounded-full px-3 py-1.5 text-sm', active ? 'bg-primary text-primary-foreground' : 'hover:bg-accent', autoActive)}
       >
-        {label}
+        {t(label)}
       </Link>
     )
   }
@@ -299,26 +371,26 @@ function Toolbar({ view, day, today, onNew }: { view: CalendarView; day: string;
       {day !== today && (
         <Button asChild variant='outline' className='h-10 rounded-full px-4'>
           <Link href={links.calendar({ v })} scroll={false}>
-            Hoy
+            {t('Hoy')}
           </Link>
         </Button>
       )}
       <h1 className='text-lg md:text-xl font-semibold first-letter:uppercase min-w-0'>
         {title ?? (
           <>
-            <span className='md:hidden first-letter:uppercase inline-block'>{formatDayLong(day)}</span>
+            <span className='md:hidden first-letter:uppercase inline-block'>{formatDayLong(day, lang)}</span>
             <span className='hidden md:inline'>{weekTitle}</span>
           </>
         )}
       </h1>
       <div className='ml-auto flex items-center gap-2'>
-        <nav aria-label='Vista del calendario' className='flex gap-0.5 rounded-full border bg-white p-0.5'>
+        <nav aria-label={t('Vista del calendario')} className='flex gap-0.5 rounded-full border bg-white p-0.5'>
           {viewLink('dia', 'Día')}
           {viewLink('semana', 'Semana')}
           {viewLink('mes', 'Mes')}
         </nav>
         <Button className='hidden md:inline-flex h-10 rounded-full' onClick={onNew}>
-          <Plus aria-hidden /> Clase
+          <Plus aria-hidden /> {t('Clase')}
         </Button>
       </div>
     </div>
@@ -335,12 +407,14 @@ function WeekStrip({
   days: string[]
   day: string
   today: string
-  byDay: Map<string, LessonView[]>
+  byDay: Map<string, CalItem[]>
   view: 'dia' | 'auto'
 }) {
   const links = usePanelLinks()
+  const { t, lang } = useI18n()
+  const wd = weekdays(lang)
   return (
-    <nav aria-label='Días de la semana' className='mb-2 grid grid-cols-7 gap-1'>
+    <nav aria-label={t('Días de la semana')} className='mb-2 grid grid-cols-7 gap-1'>
       {days.map((d, i) => {
         const n = (byDay.get(d) ?? []).filter((l) => l.status !== 'cancelled').length
         const active = d === day
@@ -350,13 +424,13 @@ function WeekStrip({
             href={links.calendar({ v: view === 'auto' ? undefined : 'dia', d: d === today ? undefined : d })}
             scroll={false}
             aria-current={active ? 'date' : undefined}
-            aria-label={`${formatDayLong(d)}: ${n} clases`}
+            aria-label={t('{day}: {n} clases', { day: formatDayLong(d, lang), n })}
             className={cn(
               'flex flex-col items-center rounded-xl py-1.5 text-xs',
               active ? 'bg-primary text-primary-foreground' : d === today ? 'bg-primary/10 text-primary' : 'bg-white border',
             )}
           >
-            <span>{WEEKDAYS[i].short}</span>
+            <span>{wd[i].short}</span>
             <span className='text-base font-semibold tabular leading-tight'>{Number(d.slice(8))}</span>
             <span className={cn('h-1.5 flex gap-0.5', n === 0 && 'invisible')} aria-hidden>
               {Array.from({ length: Math.min(n, 4) }, (_, k) => (
@@ -382,7 +456,7 @@ function TimeGrid({
   onSlot,
 }: {
   days: string[]
-  byDay: Map<string, LessonView[]>
+  byDay: Map<string, CalItem[]>
   today: string
   tz: string
   startHour: number
@@ -397,6 +471,8 @@ function TimeGrid({
   const multi = days.length > 1
   const rootRef = useRef<HTMLDivElement>(null)
   const firstDay = days[0]
+  const { t, lang } = useI18n()
+  const wd = weekdays(lang)
 
   // Vista de un día (móvil): si la primera clase queda fuera de la pantalla, se acerca.
   useEffect(() => {
@@ -427,7 +503,7 @@ function TimeGrid({
             const off = offOn(d)
             return (
               <div key={d} className={cn('px-1 py-2 text-center border-l', off && 'bg-sky-50')}>
-                <p className={cn('text-xs text-muted-foreground', d === today && 'text-primary font-semibold')}>{WEEKDAYS[i].short}</p>
+                <p className={cn('text-xs text-muted-foreground', d === today && 'text-primary font-semibold')}>{wd[i].short}</p>
                 <p
                   className={cn(
                     'mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold tabular',
@@ -443,7 +519,7 @@ function TimeGrid({
         </div>
       )}
       {!multi && offOn(days[0]) && (
-        <p className='border-b bg-sky-50 px-3 py-1.5 text-sm text-sky-900'>No laborable: {offOn(days[0])!.reason}</p>
+        <p className='border-b bg-sky-50 px-3 py-1.5 text-sm text-sky-900'>{t('No laborable: {reason}', { reason: offOn(days[0])!.reason })}</p>
       )}
       <div className='grid relative' style={{ gridTemplateColumns: `3rem repeat(${days.length}, minmax(0, 1fr))` }}>
         <div className='relative' style={{ height }}>
@@ -477,7 +553,7 @@ function TimeGrid({
                 </div>
               )}
               {placed.map(({ lesson: l, start, lane, lanes }, idx) => {
-                const look = blockLook(l)
+                const look = itemLook(l, t)
                 const h = Math.max(26, l.duration_min * PX_PER_MIN - 2)
                 const time = formatTime(l.starts_at, tz)
                 return (
@@ -489,7 +565,7 @@ function TimeGrid({
                       e.stopPropagation()
                       onOpen(l.id)
                     }}
-                    aria-label={`${studentName(l.student)}, ${time}, ${look.label}`}
+                    aria-label={`${itemName(l, true, t)}, ${time}, ${look.label}`}
                     className={cn(
                       'absolute z-10 overflow-hidden rounded-lg border px-1.5 py-1 text-left text-xs shadow-sm hover:ring-2 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-primary',
                       look.cls,
@@ -502,8 +578,8 @@ function TimeGrid({
                     }}
                   >
                     <span className='block truncate font-semibold'>
-                      <span className='tabular font-normal'>{time}</span> {l.student.first_name}
-                      {!multi && ` ${l.student.last_name}`}
+                      <span className='tabular font-normal'>{time}</span> {l.members ? itemName(l, false, t) : l.student.first_name}
+                      {!multi && !l.members && ` ${l.student.last_name}`}
                       {/* Bloque corto: el estado va en la misma línea (nunca sólo el color). */}
                       {h < 40 && <span className='font-normal opacity-90'> · {look.label}</span>}
                     </span>
@@ -529,11 +605,12 @@ function WeekList({
 }: {
   days: string[]
   today: string
-  byDay: Map<string, LessonView[]>
+  byDay: Map<string, CalItem[]>
   offOn: (d: string) => TimeOff | undefined
   tz: string
   onOpen: (id: string) => void
 }) {
+  const { t, lang } = useI18n()
   return (
     <div className='space-y-3'>
       {days.map((d) => {
@@ -541,15 +618,15 @@ function WeekList({
         return (
           <section key={d}>
             <h2 className={cn('mb-1 text-sm font-semibold first-letter:uppercase', d === today ? 'text-primary' : 'text-muted-foreground')}>
-              {formatDayLong(d)}
+              {formatDayLong(d, lang)}
               {offOn(d) && <span className='ml-1 font-normal text-sky-800'>· {offOn(d)!.reason}</span>}
             </h2>
             {ls.length === 0 ? (
-              <p className='text-xs text-muted-foreground'>Sin clases</p>
+              <p className='text-xs text-muted-foreground'>{t('Sin clases')}</p>
             ) : (
               <div className='space-y-1'>
                 {ls.map((l) => {
-                  const look = blockLook(l)
+                  const look = itemLook(l, t)
                   return (
                     <button
                       key={l.id}
@@ -558,7 +635,7 @@ function WeekList({
                       className={cn('flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm', look.cls)}
                     >
                       <span className='tabular font-semibold'>{formatTime(l.starts_at, tz)}</span>
-                      <span className='truncate flex-1'>{studentName(l.student)}</span>
+                      <span className='truncate flex-1'>{itemName(l, true, t)}</span>
                       <span className='text-xs whitespace-nowrap'>{look.label}</span>
                     </button>
                   )
@@ -581,11 +658,12 @@ function MonthGrid({
 }: {
   day: string
   today: string
-  byDay: Map<string, LessonView[]>
+  byDay: Map<string, CalItem[]>
   offOn: (d: string) => TimeOff | undefined
   tz: string
 }) {
   const links = usePanelLinks()
+  const { t, lang } = useI18n()
   const month = day.slice(0, 7)
   const from = startOfWeek(startOfMonth(day))
   const to = addDays(startOfWeek(addDays(addMonths(startOfMonth(day), 1), -1)), 7)
@@ -594,20 +672,20 @@ function MonthGrid({
   return (
     <div>
       <div className='grid grid-cols-7 gap-1 mb-1 text-center text-xs font-medium text-muted-foreground'>
-        {WEEKDAYS.map((w) => (
+        {weekdays(lang).map((w) => (
           <div key={w.value}>{w.short}</div>
         ))}
       </div>
       <div className='grid grid-cols-7 gap-1'>
         {days.map((d) => {
           const ls = (byDay.get(d) ?? []).filter((l) => l.status !== 'cancelled')
-          const pending = ls.filter((l) => blockLook(l).cls.includes('amber')).length
+          const pending = ls.filter((l) => itemLook(l, t).cls.includes('amber')).length
           return (
             <Link
               key={d}
               href={links.calendar({ v: 'dia', d })}
               scroll={false}
-              aria-label={`${formatDayLong(d)}: ${ls.length} clases${pending ? `, ${pending} pendientes` : ''}`}
+              aria-label={`${t('{day}: {n} clases', { day: formatDayLong(d, lang), n: ls.length })}${pending ? t(', {n} pendientes', { n: pending }) : ''}`}
               className={cn(
                 'rounded-lg border p-1.5 min-h-[56px] sm:min-h-[88px] text-xs hover:border-primary/50',
                 d.startsWith(month) ? 'bg-white' : 'bg-transparent opacity-50',
@@ -621,15 +699,15 @@ function MonthGrid({
                   {/* Móvil: sólo el número. Ordenador: hora y alumno de cada clase. */}
                   <p className='mt-1 tabular sm:hidden'>
                     {ls.length}
-                    {pending > 0 && <span className='block text-amber-800'>{pending} pend.</span>}
+                    {pending > 0 && <span className='block text-amber-800'>{t('{n} pend.', { n: pending })}</span>}
                   </p>
                   <ul className='mt-1 hidden space-y-0.5 sm:block'>
                     {ls.slice(0, 3).map((l) => (
-                      <li key={l.id} className={cn('truncate rounded px-1 tabular', blockLook(l).cls.includes('amber') ? 'bg-amber-50 text-amber-900' : l.status === 'completed' ? 'bg-emerald-50 text-emerald-900' : 'bg-primary/5')}>
-                        {formatTime(l.starts_at, tz)} {l.student.first_name}
+                      <li key={l.id} className={cn('truncate rounded px-1 tabular', itemLook(l, t).cls.includes('amber') ? 'bg-amber-50 text-amber-900' : l.status === 'completed' ? 'bg-emerald-50 text-emerald-900' : 'bg-primary/5')}>
+                        {formatTime(l.starts_at, tz)} {itemName(l, false, t)}
                       </li>
                     ))}
-                    {ls.length > 3 && <li className='px-1 text-muted-foreground'>+{ls.length - 3} más</li>}
+                    {ls.length > 3 && <li className='px-1 text-muted-foreground'>{t('+{n} más', { n: ls.length - 3 })}</li>}
                   </ul>
                 </>
               )}
@@ -637,6 +715,62 @@ function MonthGrid({
           )
         })}
       </div>
+    </div>
+  )
+}
+
+/** Clase en grupo: cada alumno con su estado; al tocarlo se gestiona su clase. */
+function GroupCard({ members }: { members: LessonView[] }) {
+  const links = usePanelLinks()
+  const { t } = useI18n()
+  const [open, setOpen] = useState<string | null>(null)
+  const active = members.filter((m) => m.status !== 'cancelled')
+  const total = active.reduce((a, m) => a + m.price_cents, 0)
+  return (
+    <div className='space-y-3'>
+      <p className='text-sm text-muted-foreground'>
+        {active.length === 1
+          ? t('Clase en grupo · {n} alumno · {amount} en total. Cada alumno se finaliza y se cobra por separado.', {
+              n: active.length,
+              amount: formatCents(total),
+            })
+          : t('Clase en grupo · {n} alumnos · {amount} en total. Cada alumno se finaliza y se cobra por separado.', {
+              n: active.length,
+              amount: formatCents(total),
+            })}
+      </p>
+      <ul className='divide-y rounded-xl border bg-white' aria-label={t('Alumnos del grupo')}>
+        {members.map((m) => {
+          const look = blockLook(m, t)
+          const isOpen = open === m.id
+          return (
+            <li key={m.id}>
+              <button
+                type='button'
+                aria-expanded={isOpen}
+                onClick={() => setOpen(isOpen ? null : m.id)}
+                className='flex w-full items-center justify-between gap-2 px-4 py-3 text-left hover:bg-accent/50'
+              >
+                <span className='min-w-0'>
+                  <span className='block font-medium truncate'>{studentName(m.student)}</span>
+                  <span className='block text-xs text-muted-foreground tabular'>{formatCents(m.price_cents)}</span>
+                </span>
+                <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium', look.cls)}>{look.label}</span>
+              </button>
+              {isOpen && (
+                <div className='space-y-2 border-t bg-muted/30 p-3'>
+                  <LessonCard lesson={m} />
+                  <Button asChild variant='ghost' className='h-10 rounded-full w-full'>
+                    <Link href={links.student(m.student.id)} scroll={false}>
+                      <User aria-hidden /> {t('Ver todo sobre {name}', { name: m.student.first_name })}
+                    </Link>
+                  </Button>
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }

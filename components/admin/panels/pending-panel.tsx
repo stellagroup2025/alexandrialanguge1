@@ -4,9 +4,11 @@ import { loadLessons } from '@/lib/admin/queries'
 import { LessonCard } from '@/components/admin/lesson-card'
 import { PanelSheet } from '@/components/admin/panel-sheet'
 import { EmptyState } from '@/components/admin/ui'
+import { getI18n } from '@/lib/i18n/server'
 
 /** Clases pasadas que siguen sin finalizar (últimos 60 días), para cerrarlas de una vez. */
 export async function PendingPanel({ ctx }: { ctx: AdminContext }) {
+  const { t } = await getI18n()
   const today = todayIso(ctx.timezone)
   const nowIso = new Date().toISOString()
   const lessons = (await loadLessons(ctx, dayRangeUtc(addDays(today, -60), ctx.timezone).from, nowIso)).filter(
@@ -15,7 +17,7 @@ export async function PendingPanel({ ctx }: { ctx: AdminContext }) {
   return (
     <PanelSheet title='Clases sin finalizar' description='Últimos 60 días. Finaliza cada una indicando cómo se cobra.'>
       {lessons.length === 0 ? (
-        <EmptyState>Todo al día: no quedan clases sin finalizar.</EmptyState>
+        <EmptyState>{t('Todo al día: no quedan clases sin finalizar.')}</EmptyState>
       ) : (
         <div className='space-y-2'>
           {lessons.map((l) => (

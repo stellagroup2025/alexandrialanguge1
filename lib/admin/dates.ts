@@ -8,6 +8,10 @@
 export const DEFAULT_TZ = 'Europe/Madrid'
 export const LOCALE = 'es-ES'
 
+/** Idioma del panel para los nombres de días y meses ('es' por defecto). */
+export type DateLang = 'es' | 'en'
+const loc = (lang?: DateLang) => (lang === 'en' ? 'en-GB' : LOCALE)
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/
 
@@ -137,35 +141,35 @@ function calendarDate(iso: string) {
   return new Date(`${iso}T12:00:00Z`)
 }
 
-export function formatDayLong(iso: string) {
-  return new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+export function formatDayLong(iso: string, lang?: DateLang) {
+  return new Intl.DateTimeFormat(loc(lang), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
     calendarDate(iso),
   )
 }
 
-export function formatDayShort(iso: string) {
-  return new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+export function formatDayShort(iso: string, lang?: DateLang) {
+  return new Intl.DateTimeFormat(loc(lang), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
     calendarDate(iso),
   )
 }
 
-export function formatDateNumeric(iso: string) {
-  return new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(
+export function formatDateNumeric(iso: string, lang?: DateLang) {
+  return new Intl.DateTimeFormat(loc(lang), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(
     calendarDate(iso),
   )
 }
 
-export function formatMonthYear(iso: string) {
-  return new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(calendarDate(iso))
+export function formatMonthYear(iso: string, lang?: DateLang) {
+  return new Intl.DateTimeFormat(loc(lang), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(calendarDate(iso))
 }
 
 export function formatTime(instant: Date | string, tz: string = DEFAULT_TZ) {
   return zonedParts(instant, tz).time
 }
 
-export function formatDateTime(instant: Date | string, tz: string = DEFAULT_TZ) {
+export function formatDateTime(instant: Date | string, tz: string = DEFAULT_TZ, lang?: DateLang) {
   const p = zonedParts(instant, tz)
-  return `${formatDayShort(p.date)} · ${p.time}`
+  return `${formatDayShort(p.date, lang)} · ${p.time}`
 }
 
 export const WEEKDAYS = [
@@ -177,3 +181,18 @@ export const WEEKDAYS = [
   { value: 6, short: 'S', label: 'Sábado' },
   { value: 7, short: 'D', label: 'Domingo' },
 ] as const
+
+const WEEKDAYS_EN = [
+  { value: 1, short: 'M', label: 'Monday' },
+  { value: 2, short: 'T', label: 'Tuesday' },
+  { value: 3, short: 'W', label: 'Wednesday' },
+  { value: 4, short: 'T', label: 'Thursday' },
+  { value: 5, short: 'F', label: 'Friday' },
+  { value: 6, short: 'S', label: 'Saturday' },
+  { value: 7, short: 'S', label: 'Sunday' },
+] as const
+
+/** Días de la semana en el idioma del panel. */
+export function weekdays(lang?: DateLang) {
+  return lang === 'en' ? WEEKDAYS_EN : WEEKDAYS
+}

@@ -10,6 +10,13 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import type { Tone } from '@/lib/admin/lesson-logic'
 import { centsToInput, parseEurosToCents } from '@/lib/admin/money'
+import { useI18n } from './i18n'
+
+/** Los textos que llegan como string a estas piezas se traducen solos. */
+function useTr() {
+  const { t } = useI18n()
+  return (v: string | undefined) => (v ? t(v) : v)
+}
 
 const TONE_CLASS: Record<Tone, string> = {
   success: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -30,6 +37,7 @@ const TONE_ICON: Record<Tone, React.ComponentType<{ className?: string }>> = {
 /** Etiqueta de estado: color + icono + texto (nunca sólo color). */
 export function StatusPill({ tone, children, className }: { tone: Tone; children: React.ReactNode; className?: string }) {
   const Icon = TONE_ICON[tone]
+  const tr = useTr()
   return (
     <span
       className={cn(
@@ -39,7 +47,7 @@ export function StatusPill({ tone, children, className }: { tone: Tone; children
       )}
     >
       <Icon className='h-3 w-3' aria-hidden />
-      {children}
+      {typeof children === 'string' ? tr(children) : children}
     </span>
   )
 }
@@ -55,9 +63,10 @@ export function Notice({ tone = 'warning', children }: { tone?: Tone; children: 
 }
 
 export function Kpi({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: Tone }) {
+  const tr = useTr()
   return (
     <div className='rounded-xl border bg-white p-3 sm:p-4'>
-      <p className='text-xs sm:text-sm text-muted-foreground'>{label}</p>
+      <p className='text-xs sm:text-sm text-muted-foreground'>{tr(label)}</p>
       <p
         className={cn(
           'mt-1 text-lg sm:text-2xl font-semibold tabular',
@@ -68,16 +77,17 @@ export function Kpi({ label, value, hint, tone }: { label: string; value: string
       >
         {value}
       </p>
-      {hint && <p className='text-xs text-muted-foreground mt-0.5'>{hint}</p>}
+      {hint && <p className='text-xs text-muted-foreground mt-0.5'>{tr(hint)}</p>}
     </div>
   )
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
+  const tr = useTr()
   return (
     <div className='flex flex-wrap items-end justify-between gap-3 mb-4 md:mb-6'>
       <div className='min-w-0'>
-        <h1 className='text-2xl md:text-3xl font-semibold tracking-tight'>{title}</h1>
+        <h1 className='text-2xl md:text-3xl font-semibold tracking-tight'>{tr(title)}</h1>
         {subtitle && <div className='text-sm text-muted-foreground mt-0.5'>{subtitle}</div>}
       </div>
       {actions && <div className='flex flex-wrap gap-2'>{actions}</div>}
@@ -86,10 +96,11 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 }
 
 export function Section({ title, actions, children, className }: { title: string; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  const tr = useTr()
   return (
     <section className={cn('mt-6', className)}>
       <div className='flex items-center justify-between gap-2 mb-2'>
-        <h2 className='text-base font-semibold'>{title}</h2>
+        <h2 className='text-base font-semibold'>{tr(title)}</h2>
         {actions}
       </div>
       {children}
@@ -118,6 +129,7 @@ export function Sheet({
   /** true: mediano; 'xl': casi toda la pantalla en ordenador (tablas). */
   wide?: boolean | 'xl'
 }) {
+  const tr = useTr()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -129,8 +141,8 @@ export function Sheet({
         )}
       >
         <DialogHeader className='text-left pr-6'>
-          <DialogTitle className='text-lg'>{title}</DialogTitle>
-          {description ? <DialogDescription>{description}</DialogDescription> : null}
+          <DialogTitle className='text-lg'>{tr(title)}</DialogTitle>
+          {description ? <DialogDescription>{typeof description === 'string' ? tr(description) : description}</DialogDescription> : null}
         </DialogHeader>
         {children}
       </DialogContent>
@@ -182,13 +194,14 @@ export function MoneyInput({
 }
 
 export function Field({ label, htmlFor, children, hint }: { label: string; htmlFor?: string; children: React.ReactNode; hint?: string }) {
+  const tr = useTr()
   return (
     <div className='space-y-1.5'>
       <label htmlFor={htmlFor} className='text-sm font-medium'>
-        {label}
+        {tr(label)}
       </label>
       {children}
-      {hint && <p className='text-xs text-muted-foreground'>{hint}</p>}
+      {hint && <p className='text-xs text-muted-foreground'>{tr(hint)}</p>}
     </div>
   )
 }

@@ -9,16 +9,18 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createBrowserSupabase } from '@/lib/supabase/client'
 import { safeNext } from '@/lib/admin/mfa'
+import { useI18n } from '@/components/admin/i18n'
 
 
 export function LoginForm() {
+  const { t } = useI18n()
   const router = useRouter()
   const params = useSearchParams()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(
-    params.get('error') === 'sin_acceso' ? 'Esta cuenta no tiene acceso al panel.' : null,
+    params.get('error') === 'sin_acceso' ? t('Esta cuenta no tiene acceso al panel.') : null,
   )
 
   async function onSubmit(e: React.FormEvent) {
@@ -31,8 +33,8 @@ export function LoginForm() {
       setLoading(false)
       setError(
         error.status === 429
-          ? 'Demasiados intentos. Espera unos minutos.'
-          : 'Email o contraseña incorrectos.',
+          ? t('Demasiados intentos. Espera unos minutos.')
+          : t('Email o contraseña incorrectos.'),
       )
       return
     }
@@ -43,7 +45,7 @@ export function LoginForm() {
   return (
     <form onSubmit={onSubmit} className='space-y-4' noValidate>
       <div className='space-y-1.5'>
-        <Label htmlFor='email'>Email</Label>
+        <Label htmlFor='email'>{t('Email')}</Label>
         <Input
           id='email'
           type='email'
@@ -56,7 +58,7 @@ export function LoginForm() {
         />
       </div>
       <div className='space-y-1.5'>
-        <Label htmlFor='password'>Contraseña</Label>
+        <Label htmlFor='password'>{t('Contraseña')}</Label>
         <Input
           id='password'
           type='password'
@@ -74,11 +76,11 @@ export function LoginForm() {
       )}
       <Button type='submit' className='w-full h-11 rounded-full' disabled={loading || !email || !password}>
         {loading && <Loader2 className='animate-spin' aria-hidden />}
-        Entrar
+        {t('Entrar')}
       </Button>
       <p className='text-center text-sm'>
         <Link href='/admin/recuperar' className='text-primary underline-offset-4 hover:underline'>
-          He olvidado mi contraseña
+          {t('He olvidado mi contraseña')}
         </Link>
       </p>
     </form>

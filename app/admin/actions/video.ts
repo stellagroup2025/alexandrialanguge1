@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { getActionContext } from '@/lib/admin/context'
+import { getI18n } from '@/lib/i18n/server'
 import { missingEnv, PROVIDER_LABEL } from '@/lib/integrations/config'
 import { createStudentRoom, integrationErrorMessage, syncGoogleAttendance } from '@/lib/integrations/service'
 import { deleteConnection } from '@/lib/integrations/store'
@@ -16,7 +17,8 @@ export async function createStudentRoomAction(input: { studentId: string; provid
       await createStudentRoom(ctx, d.studentId, d.provider)
       return { ok: true }
     } catch (e) {
-      return { ok: false, error: integrationErrorMessage(e) }
+      const { t } = await getI18n()
+      return { ok: false, error: integrationErrorMessage(e, t) }
     }
   })
 }
@@ -40,7 +42,8 @@ export async function disconnectVideoAction(input: { provider: 'zoom' | 'google_
     try {
       await deleteConnection(ctx.workspaceId, d.provider)
     } catch (e) {
-      return { ok: false, error: integrationErrorMessage(e) }
+      const { t } = await getI18n()
+      return { ok: false, error: integrationErrorMessage(e, t) }
     }
     if (ctx.settings.auto_meeting_provider === d.provider) {
       await ctx.supabase.from('settings').update({ auto_meeting_provider: null }).eq('workspace_id', ctx.workspaceId)
@@ -60,8 +63,10 @@ export async function setAutoMeetingProviderAction(input: { provider: 'zoom' | '
         .eq('workspace_id', ctx.workspaceId)
         .eq('provider', d.provider)
         .maybeSingle()
-      if (!data || missingEnv(d.provider).length)
-        return { ok: false, error: `Primero conecta la cuenta de ${PROVIDER_LABEL[d.provider]}.` }
+      if (!data || missingEnv(d.provider).length) {
+        const { t } = await getI18n()
+        return { ok: false, error: t('Primero conecta la cuenta de {provider}.', { provider: PROVIDER_LABEL[d.provider] }) }
+      }
     }
     const { error } = await ctx.supabase
       .from('settings')
@@ -76,13 +81,14 @@ export async function setAutoMeetingProviderAction(input: { provider: 'zoom' | '
  * Sólo refresca la pantalla si ha llegado algo nuevo.
  */
 export async function syncAttendanceAction(): Promise<{ ok: true; changed: boolean } | { ok: false; error: string }> {
+  const { t } = await getI18n()
   const ctx = await getActionContext()
-  if (!ctx) return { ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' }
+  if (!ctx) return { ok: false, error: t('Tu sesión ha caducado. Vuelve a iniciar sesión.') }
   try {
     const r = await syncGoogleAttendance(ctx.workspaceId)
     if (r.added > 0) revalidatePath('/admin', 'layout')
     return { ok: true, changed: r.added > 0 }
   } catch (e) {
-    return { ok: false, error: integrationErrorMessage(e) }
+    return { ok: false, error: integrationErrorMessage(e, t) }
   }
 }

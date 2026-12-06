@@ -11,6 +11,7 @@ import { useAdminData } from './admin-data'
 import { PaymentDialog } from './payment-dialog'
 import { useServerAction } from './use-server-action'
 import { Sheet } from './ui'
+import { useI18n } from './i18n'
 import { MessageComposer, WhatsAppDialog } from './whatsapp-dialog'
 
 export function DebtActions({
@@ -28,15 +29,16 @@ export function DebtActions({
     preferred_payment_method: PaymentMethod | null
   }
 }) {
+  const { t } = useI18n()
   const data = useAdminData()
   const [dialog, setDialog] = useState<'pay' | 'wa' | null>(null)
   return (
     <div className='flex gap-1.5'>
-      <Button size='sm' variant='outline' className='h-9 rounded-full' onClick={() => setDialog('wa')} aria-label={`Recordar pago a ${student.first_name}`}>
+      <Button size='sm' variant='outline' className='h-9 rounded-full' onClick={() => setDialog('wa')} aria-label={t('Recordar pago a {name}', { name: student.first_name })}>
         <MessageCircle aria-hidden />
       </Button>
       <Button size='sm' className='h-9 rounded-full' onClick={() => setDialog('pay')}>
-        <Euro aria-hidden /> Cobrar
+        <Euro aria-hidden /> {t('Cobrar')}
       </Button>
       {dialog === 'pay' && <PaymentDialog open onOpenChange={(o) => !o && setDialog(null)} timezone={data.timezone} student={student} />}
       {dialog === 'wa' && (
@@ -54,6 +56,7 @@ export function DebtActions({
 }
 
 export function GenerateMonthlyButton({ month, missing }: { month: string; missing: number }) {
+  const { t, lang } = useI18n()
   const { run, pending } = useServerAction()
   return (
     <Button
@@ -62,12 +65,12 @@ export function GenerateMonthlyButton({ month, missing }: { month: string; missi
       disabled={pending}
       onClick={() =>
         run(() => generateMonthlyAction({ month }), {
-          success: (r) => (r.ok ? (r.created ? `${r.created} mensualidad(es) generadas.` : 'Ya estaban todas generadas.') : null),
+          success: (r) => (r.ok ? (r.created ? t('{n} mensualidad(es) generadas.', { n: r.created }) : 'Ya estaban todas generadas.') : null),
         })
       }
     >
       {pending ? <Loader2 className='animate-spin' /> : <CalendarPlus aria-hidden />}
-      Generar mensualidades de {formatMonthYear(month)}
+      {t('Generar mensualidades de {month}', { month: formatMonthYear(month, lang) })}
       {missing > 0 && ` (${missing})`}
     </Button>
   )
@@ -85,6 +88,7 @@ export type Debtor = {
  * ya escrito. Cada uno se abre en WhatsApp o en el correo y lo envías tú.
  */
 export function DunningButton({ debtors }: { debtors: Debtor[] }) {
+  const { t } = useI18n()
   const data = useAdminData()
   // Lista fija mientras está abierto: al registrar mensajes la página se refresca.
   const [list, setList] = useState<Debtor[] | null>(null)
@@ -101,14 +105,14 @@ export function DunningButton({ debtors }: { debtors: Debtor[] }) {
           setI(0)
         }}
       >
-        <Megaphone aria-hidden /> Reclamar a todos ({reachable.length})
+        <Megaphone aria-hidden /> {t('Reclamar a todos ({n})', { n: reachable.length })}
       </Button>
       {list && d && (
         <Sheet
           open
           onOpenChange={(o) => !o && setList(null)}
-          title={`Reclamar pagos · ${i + 1} de ${list.length}`}
-          description={`${[d.student.first_name, d.student.last_name].filter(Boolean).join(' ')} · debe ${formatCents(d.balanceCents)} · ${d.reminded}`}
+          title={t('Reclamar pagos · {i} de {n}', { i: i + 1, n: list.length })}
+          description={t('{name} · debe {amount} · {reminded}', { name: [d.student.first_name, d.student.last_name].filter(Boolean).join(' '), amount: formatCents(d.balanceCents), reminded: d.reminded })}
         >
           <MessageComposer
             key={d.student.id}
@@ -119,15 +123,15 @@ export function DunningButton({ debtors }: { debtors: Debtor[] }) {
           />
           <div className='mt-4 flex gap-2'>
             <Button variant='outline' className='h-11 rounded-full flex-1' disabled={i === 0} onClick={() => setI(i - 1)}>
-              <ChevronLeft aria-hidden /> Anterior
+              <ChevronLeft aria-hidden /> {t('Anterior')}
             </Button>
             {i < list.length - 1 ? (
               <Button variant='outline' className='h-11 rounded-full flex-1' onClick={() => setI(i + 1)}>
-                Siguiente <ChevronRight aria-hidden />
+                {t('Siguiente')} <ChevronRight aria-hidden />
               </Button>
             ) : (
               <Button variant='outline' className='h-11 rounded-full flex-1' onClick={() => setList(null)}>
-                Terminar
+                {t('Terminar')}
               </Button>
             )}
           </div>

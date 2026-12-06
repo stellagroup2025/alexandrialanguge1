@@ -5,12 +5,14 @@ import { UserRound } from 'lucide-react'
 import { calendarHref } from '@/lib/admin/panel-href'
 import type { TeacherOption } from '@/lib/admin/roles'
 import { cn } from '@/lib/utils'
+import { useI18n } from './i18n'
 import { startNavigation } from './navigation-progress'
 
 /** Cuenta maestra y gerencia: ver el calendario de todos o de un profesor. */
 export function TeacherFilter({ teachers, current }: { teachers: TeacherOption[]; current: string | null }) {
   const router = useRouter()
   const params = useSearchParams()
+  const { t } = useI18n()
 
   return (
     <label
@@ -20,7 +22,7 @@ export function TeacherFilter({ teachers, current }: { teachers: TeacherOption[]
       )}
     >
       <UserRound className='h-4 w-4' aria-hidden />
-      <span className='sr-only'>Profesor</span>
+      <span className='sr-only'>{t('Profesor')}</span>
       <select
         value={current ?? ''}
         onChange={(e) => {
@@ -29,10 +31,10 @@ export function TeacherFilter({ teachers, current }: { teachers: TeacherOption[]
         }}
         className='bg-transparent outline-none'
       >
-        <option value=''>Todos los profesores</option>
-        {teachers.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.name}
+        <option value=''>{t('Todos los profesores')}</option>
+        {teachers.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
           </option>
         ))}
       </select>

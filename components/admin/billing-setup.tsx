@@ -7,6 +7,7 @@ import { setStudentBillingAction } from '@/app/admin/actions/students'
 import { BILLING_MODE_LABEL, PAYMENT_METHOD_LABEL, type BillingMode, type PaymentMethod } from '@/lib/admin/labels'
 import { formatCents } from '@/lib/admin/money'
 import { MoneyInput, NativeSelect } from './ui'
+import { useI18n } from './i18n'
 
 export type BillingRow = {
   id: string
@@ -31,6 +32,7 @@ export function BillingSetup({ rows }: { rows: BillingRow[] }) {
 }
 
 function BillingRowEditor({ row }: { row: BillingRow }) {
+  const { t } = useI18n()
   const [v, setV] = useState(row)
   // Último valor guardado: al salir de un importe sólo se guarda si cambió.
   const [saved, setSaved] = useState(row)
@@ -41,7 +43,7 @@ function BillingRowEditor({ row }: { row: BillingRow }) {
     setV(next)
     if (next.billingMode === 'monthly_fixed' && !next.monthlyFeeCents) {
       setState('error')
-      setMsg('Indica el importe de la mensualidad.')
+      setMsg(t('Indica el importe de la mensualidad.'))
       return
     }
     setState('saving')
@@ -57,20 +59,20 @@ function BillingRowEditor({ row }: { row: BillingRow }) {
     })
     if (!r.ok) {
       setState('error')
-      setMsg(r.error)
-      toast.error(`${row.name}: ${r.error}`)
+      setMsg(t(r.error))
+      toast.error(`${row.name}: ${t(r.error)}`)
       return
     }
     setSaved(next)
     setState('saved')
-    setMsg(r.lessons ? `Guardado · ${r.lessons} clase(s) próximas a ${formatCents(next.defaultPriceCents)}` : 'Guardado')
+    setMsg(r.lessons ? t('Guardado · {n} clase(s) próximas a {amount}', { n: r.lessons, amount: formatCents(next.defaultPriceCents) }) : t('Guardado'))
   }
 
   const perClass = v.billingMode === 'per_lesson' || v.billingMode === 'monthly_settlement'
   const base = `billing-${row.id}`
 
   return (
-    <li className='px-4 py-3 space-y-2' aria-label={`Cómo paga ${row.name}`}>
+    <li className='px-4 py-3 space-y-2' aria-label={t('Cómo paga {name}', { name: row.name })}>
       <div className='flex items-center justify-between gap-2'>
         <p className='font-medium truncate'>{row.name}</p>
         <p
@@ -80,12 +82,12 @@ function BillingRowEditor({ row }: { row: BillingRow }) {
           }
         >
           {state === 'saving' && <Loader2 className='inline h-3 w-3 animate-spin' aria-hidden />}
-          {state === 'saved' && <Check className='inline h-3 w-3' aria-hidden />} {state === 'saving' ? 'Guardando…' : msg}
+          {state === 'saved' && <Check className='inline h-3 w-3' aria-hidden />} {state === 'saving' ? t('Guardando…') : msg}
         </p>
       </div>
       <div className='grid grid-cols-2 sm:grid-cols-[1.4fr_1fr_1fr] gap-2'>
         <div className='col-span-2 sm:col-span-1 text-xs text-muted-foreground'>
-          <label htmlFor={`${base}-mode`}>Modalidad</label>
+          <label htmlFor={`${base}-mode`}>{t('Modalidad')}</label>
           <NativeSelect
             id={`${base}-mode`}
             value={v.billingMode}
@@ -94,30 +96,30 @@ function BillingRowEditor({ row }: { row: BillingRow }) {
           >
             {Object.entries(BILLING_MODE_LABEL).map(([k, label]) => (
               <option key={k} value={k}>
-                {label}
+                {t(label)}
               </option>
             ))}
           </NativeSelect>
         </div>
         <div className='text-xs text-muted-foreground'>
-          <label htmlFor={`${base}-method`}>Paga por</label>
+          <label htmlFor={`${base}-method`}>{t('Paga por')}</label>
           <NativeSelect
             id={`${base}-method`}
             value={v.preferredPaymentMethod ?? ''}
             onChange={(e) => save({ ...v, preferredPaymentMethod: (e.target.value || null) as PaymentMethod | null })}
             className='mt-1'
           >
-            <option value=''>Sin indicar</option>
+            <option value=''>{t('Sin indicar')}</option>
             {METHODS.map((m) => (
               <option key={m} value={m}>
-                {PAYMENT_METHOD_LABEL[m]}
+                {t(PAYMENT_METHOD_LABEL[m])}
               </option>
             ))}
           </NativeSelect>
         </div>
         {v.billingMode === 'monthly_fixed' ? (
           <div className='text-xs text-muted-foreground'>
-            <label htmlFor={`${base}-fee`}>Mensualidad</label>
+            <label htmlFor={`${base}-fee`}>{t('Mensualidad')}</label>
             <MoneyInput
               id={`${base}-fee`}
               valueCents={v.monthlyFeeCents}
@@ -128,7 +130,7 @@ function BillingRowEditor({ row }: { row: BillingRow }) {
           </div>
         ) : perClass ? (
           <div className='text-xs text-muted-foreground'>
-            <label htmlFor={`${base}-price`}>Tarifa por clase</label>
+            <label htmlFor={`${base}-price`}>{t('Tarifa por clase')}</label>
             <MoneyInput
               id={`${base}-price`}
               valueCents={v.defaultPriceCents}
@@ -138,7 +140,7 @@ function BillingRowEditor({ row }: { row: BillingRow }) {
             />
           </div>
         ) : (
-          <p className='self-end pb-3 text-xs text-muted-foreground'>Se cobra al vender el bono.</p>
+          <p className='self-end pb-3 text-xs text-muted-foreground'>{t('Se cobra al vender el bono.')}</p>
         )}
       </div>
     </li>

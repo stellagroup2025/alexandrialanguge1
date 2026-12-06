@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { addDays, formatTime, isoWeekday, zonedParts, zonedToUtc } from '@/lib/admin/dates'
 import { FINISH_OPTIONS } from '@/lib/admin/labels'
+import { getI18n } from '@/lib/i18n/server'
 import {
   cents,
   duration,
@@ -174,12 +175,15 @@ export async function saveLessonAction(input: z.input<typeof saveSchema>): Promi
       if (d.id) q = q.neq('id', d.id)
       const { data: overlaps } = await q
       if (overlaps && overlaps.length > 0) {
+        const { t } = await getI18n()
         return {
           ok: false,
           code: 'overlap',
-          error: `Se solapa con ${overlaps
-            .map((o) => `${o.students?.first_name ?? 'otra clase'} (${formatTime(o.starts_at, ctx.timezone)})`)
-            .join(', ')}.`,
+          error: t('Se solapa con {list}.', {
+            list: overlaps
+              .map((o) => `${o.students?.first_name ?? t('otra clase')} (${formatTime(o.starts_at, ctx.timezone)})`)
+              .join(', '),
+          }),
         }
       }
     }
@@ -259,5 +263,111 @@ export async function endSeriesAction(input: { ruleId: string; fromDate: string 
   return runAction(z.object({ ruleId: uuid, fromDate: isoDate }), input, async (ctx, d) => {
     const { error } = await ctx.supabase.rpc('end_series', { p_rule_id: d.ruleId, p_from: d.fromDate })
     return error ? fail(error) : { ok: true }
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Clase en grupo: una clase por alumno, enlazadas por group_id
+// ---------------------------------------------------------------------------
+const groupSchema = z
+  .object({
+    studentIds: z.array(uuid).min(2, 'Elige al menos dos alumnos').max(30),
+    date: isoDate,
+    time: hhmm,
+    durationMin: duration,
+    priceCents: cents,
+    lessonType: z.string().trim().min(1).max(60).default('Grupo'),
+    meetingUrl: optionalUrl,
+    repeat: z
+      .object({
+        freq: z.enum(['none', 'weekly', 'biweekly', 'custom']),
+        intervalWeeks: z.number().int().min(1).max(8).default(1),
+        weekdays: z.array(z.number().int().min(1).max(7)).max(7).default([]),
+        until: isoDate.optional().nullable(),
+      })
+      .default({ freq: 'none', intervalWeeks: 1, weekdays: [] }),
+    force: z.boolean().default(false),
+  })
+  .refine((d) => d.repeat.freq === 'none' || !d.repeat.until || d.repeat.until >= d.date, {
+    message: 'La fecha de fin debe ser posterior al inicio',
+  })
+
+export async function saveGroupLessonAction(input: z.input<typeof groupSchema>): Promise<SaveLessonResult> {
+  return runAction(groupSchema, input, async (ctx, d) => {
+    const ids = [...new Set(d.studentIds)]
+    if (ids.length < 2) return { ok: false, error: 'Elige al menos dos alumnos.' }
+    const startsAt = zonedToUtc(d.date, d.time, ctx.timezone)
+    const endsAt = new Date(startsAt.getTime() + d.durationMin * 60000)
+
+    // Solapes con otras clases (aviso, no bloqueo), como en una clase normal.
+    if (!d.force && d.repeat.freq === 'none') {
+      const { data: overlaps } = await ctx.supabase
+        .from('lessons')
+        .select('id, starts_at, students(first_name)')
+        .eq('workspace_id', ctx.workspaceId)
+        .in('status', ['scheduled', 'completed'])
+        .lt('starts_at', endsAt.toISOString())
+        .gt('ends_at', startsAt.toISOString())
+      if (overlaps && overlaps.length > 0) {
+        const { t } = await getI18n()
+        return {
+          ok: false,
+          code: 'overlap',
+          error: t('Se solapa con {list}.', {
+            list: overlaps
+              .map((o) => `${o.students?.first_name ?? t('otra clase')} (${formatTime(o.starts_at, ctx.timezone)})`)
+              .join(', '),
+          }),
+        }
+      }
+    }
+
+    const groupId = crypto.randomUUID()
+
+    if (d.repeat.freq === 'none') {
+      const { error } = await ctx.supabase.from('lessons').insert(
+        ids.map((studentId) => ({
+          workspace_id: ctx.workspaceId,
+          student_id: studentId,
+          group_id: groupId,
+          starts_at: startsAt.toISOString(),
+          ends_at: endsAt.toISOString(),
+          duration_min: d.durationMin,
+          price_cents: d.priceCents,
+          lesson_type: d.lessonType,
+          meeting_url: d.meetingUrl,
+        })),
+      )
+      return error ? fail(error) : { ok: true, created: ids.length }
+    }
+
+    // Serie de grupo: una serie por alumno con el mismo group_id.
+    let created = 0
+    for (const studentId of ids) {
+      const r = await createSeries(
+        ctx,
+        {
+          studentId,
+          freq: d.repeat.freq,
+          intervalWeeks: d.repeat.intervalWeeks,
+          weekdays: d.repeat.weekdays.length ? d.repeat.weekdays : [isoWeekday(d.date)],
+          time: d.time,
+          startsOn: d.date,
+          until: d.repeat.until ?? null,
+          durationMin: d.durationMin,
+          priceCents: d.priceCents,
+          lessonType: d.lessonType,
+          groupId,
+        },
+        { checkOverlaps: false },
+      )
+      if (!r.ok) {
+        if (!created) return r
+        const { t } = await getI18n()
+        return { ok: false, error: t('Se crearon {created} clases, pero falló una serie: {error}', { created, error: t(r.error) }) }
+      }
+      created += r.created ?? 0
+    }
+    return { ok: true, created }
   })
 }

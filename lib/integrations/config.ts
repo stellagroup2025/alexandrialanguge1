@@ -3,6 +3,8 @@
  * de entorno del SERVIDOR: si faltan, la integración aparece como "sin configurar"
  * y el panel funciona igual que sin ella.
  */
+import { interpolate, type Vars } from '@/lib/i18n/core'
+
 export type VideoProvider = 'zoom' | 'google_meet'
 
 export const VIDEO_PROVIDERS: VideoProvider[] = ['zoom', 'google_meet']
@@ -52,10 +54,14 @@ export type OAuthTokens = {
 }
 
 export class IntegrationError extends Error {
+  /** Texto en español con {variables}: clave de traducción (ver integrationErrorMessage). */
+  readonly key: string
   constructor(
     message: string,
     readonly code: 'not_configured' | 'not_connected' | 'reconnect' | 'provider_error' = 'provider_error',
+    readonly vars?: Vars,
   ) {
-    super(message)
+    super(interpolate(message, vars))
+    this.key = message
   }
 }

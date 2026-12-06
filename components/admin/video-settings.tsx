@@ -18,6 +18,8 @@ import {
 } from '@/app/admin/actions/video'
 import { Notice, StatusPill } from './ui'
 import { useServerAction } from './use-server-action'
+import { useI18n } from './i18n'
+import type { T } from '@/lib/i18n/core'
 
 const STATUS: Record<VideoStatus['status'], { label: string; tone: Tone }> = {
   sin_configurar: { label: 'Sin configurar', tone: 'neutral' },
@@ -26,19 +28,19 @@ const STATUS: Record<VideoStatus['status'], { label: string; tone: Tone }> = {
   error: { label: 'Necesita reconectar', tone: 'danger' },
 }
 
-const FLASH: Record<string, { tone: Tone; text: (p: string) => string }> = {
-  conectado: { tone: 'success', text: (p) => `${p} conectado. Ya puedes crear salas para tus alumnos.` },
-  cancelado: { tone: 'warning', text: (p) => `No se ha conectado ${p}: se canceló el permiso.` },
-  error: { tone: 'danger', text: (p) => `No se ha podido conectar ${p}.` },
-  sin_configurar: { tone: 'warning', text: (p) => `${p} aún no está configurado en el servidor.` },
+const FLASH: Record<string, { tone: Tone; text: (p: string, t: T) => string }> = {
+  conectado: { tone: 'success', text: (p, t) => t('{provider} conectado. Ya puedes crear salas para tus alumnos.', { provider: p }) },
+  cancelado: { tone: 'warning', text: (p, t) => t('No se ha conectado {provider}: se canceló el permiso.', { provider: p }) },
+  error: { tone: 'danger', text: (p, t) => t('No se ha podido conectar {provider}.', { provider: p }) },
+  sin_configurar: { tone: 'warning', text: (p, t) => t('{provider} aún no está configurado en el servidor.', { provider: p }) },
 }
 
-function flashFor(video: string | undefined, msg: string | undefined) {
+function flashFor(video: string | undefined, msg: string | undefined, t: T) {
   const m = video?.match(/^(zoom|google)-(conectado|cancelado|error|sin_configurar)$/)
   if (!m) return null
   const provider = m[1] === 'zoom' ? 'zoom' : 'google_meet'
   const f = FLASH[m[2]]
-  return { tone: f.tone, text: `${f.text(PROVIDER_LABEL[provider])}${msg ? ` ${msg}` : ''}` }
+  return { tone: f.tone, text: `${f.text(PROVIDER_LABEL[provider], t)}${msg ? ` ${msg}` : ''}` }
 }
 
 export function VideoSettings({
@@ -53,25 +55,29 @@ export function VideoSettings({
   flash: { video?: string; msg?: string }
 }) {
   const { run, pending } = useServerAction()
+  const { t, lang } = useI18n()
   const connected = statuses.filter((s) => s.status === 'conectado').map((s) => s.provider)
-  const message = flashFor(flash.video, flash.msg)
+  const message = flashFor(flash.video, flash.msg, t)
 
   async function disconnect(p: VideoProvider) {
     if (
       !window.confirm(
-        `¿Desconectar ${PROVIDER_LABEL[p]}? Las salas de los alumnos siguen funcionando, pero el panel dejará de saber quién se conecta.`,
+        t('¿Desconectar {provider}? Las salas de los alumnos siguen funcionando, pero el panel dejará de saber quién se conecta.', {
+          provider: PROVIDER_LABEL[p],
+        }),
       )
     )
       return
-    await run(() => disconnectVideoAction({ provider: p }), { success: `${PROVIDER_LABEL[p]} desconectado.` })
+    await run(() => disconnectVideoAction({ provider: p }), { success: t('{provider} desconectado.', { provider: PROVIDER_LABEL[p] }) })
   }
 
   return (
     <div className='space-y-3'>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <p className='text-sm text-muted-foreground'>
-        Cada alumno puede tener una sala fija de Zoom o Meet. Cuando entra, el panel lo apunta en su clase (sólo hora de
-        entrada y salida; nada de grabaciones ni de lo que se habla). Es un aviso: nunca cobra ni marca la clase por sí solo.
+        {t(
+          'Cada alumno puede tener una sala fija de Zoom o Meet. Cuando entra, el panel lo apunta en su clase (sólo hora de entrada y salida; nada de grabaciones ni de lo que se habla). Es un aviso: nunca cobra ni marca la clase por sí solo.',
+        )}
       </p>
 
       {statuses.map((s) => {
@@ -82,16 +88,16 @@ export function VideoSettings({
             <div className='flex flex-wrap items-center gap-2'>
               <Video className='h-4 w-4' aria-hidden />
               <span className='font-medium'>{s.label}</span>
-              <StatusPill tone={st.tone}>{st.label}</StatusPill>
+              <StatusPill tone={st.tone}>{t(st.label)}</StatusPill>
             </div>
 
             {s.status === 'sin_configurar' && (
               <div className='text-muted-foreground space-y-1'>
-                <p>Lo tiene que preparar quien instala el panel (una sola vez). Después aquí aparecerá el botón «Conectar».</p>
+                <p>{t('Lo tiene que preparar quien instala el panel (una sola vez). Después aquí aparecerá el botón «Conectar».')}</p>
                 <details>
-                  <summary className='cursor-pointer'>Detalles técnicos</summary>
+                  <summary className='cursor-pointer'>{t('Detalles técnicos')}</summary>
                   <p className='mt-1'>
-                    Faltan variables en el servidor: <code className='text-xs'>{s.missing.join(', ')}</code>. Pasos en{' '}
+                    {t('Faltan variables en el servidor:')} <code className='text-xs'>{s.missing.join(', ')}</code>. {t('Pasos en')}{' '}
                     <code className='text-xs'>docs/INTEGRATIONS.md</code>.
                   </p>
                 </details>
@@ -100,26 +106,26 @@ export function VideoSettings({
 
             {(s.status === 'conectado' || s.status === 'error') && (
               <p className='text-muted-foreground'>
-                Cuenta: <span className='text-foreground'>{s.email ?? 'sin email'}</span>
+                {t('Cuenta:')} <span className='text-foreground'>{s.email ?? t('sin email')}</span>
                 {s.provider === 'google_meet' && s.lastSyncAt && (
-                  <> · Última comprobación: {formatDateTime(s.lastSyncAt, timezone)}</>
+                  <> · {t('Última comprobación:')} {formatDateTime(s.lastSyncAt, timezone, lang)}</>
                 )}
               </p>
             )}
-            {s.status === 'error' && s.lastError && <p className='text-red-700'>{s.lastError}</p>}
+            {s.status === 'error' && s.lastError && <p className='text-red-700'>{t(s.lastError)}</p>}
 
             <div className='flex flex-wrap gap-2'>
               {(s.status === 'desconectado' || s.status === 'error') && (
                 <Button asChild className='h-10 rounded-full'>
                   {/* Enlace normal: el servidor redirige a la pantalla de permiso de Zoom/Google. */}
                   <a href={`/admin/integraciones/${slug}/conectar`}>
-                    <Plug aria-hidden /> {s.status === 'error' ? 'Volver a conectar' : `Conectar ${s.label}`}
+                    <Plug aria-hidden /> {s.status === 'error' ? t('Volver a conectar') : t('Conectar {provider}', { provider: s.label })}
                   </a>
                 </Button>
               )}
               {(s.status === 'conectado' || s.status === 'error') && (
                 <Button variant='outline' className='h-10 rounded-full' disabled={pending} onClick={() => disconnect(s.provider)}>
-                  <Link2Off aria-hidden /> Desconectar
+                  <Link2Off aria-hidden /> {t('Desconectar')}
                 </Button>
               )}
             </div>
@@ -129,7 +135,7 @@ export function VideoSettings({
 
       {connected.length > 0 && (
         <fieldset className='rounded-xl border bg-white p-4 text-sm'>
-          <legend className='px-1 font-medium'>Al crear un alumno nuevo</legend>
+          <legend className='px-1 font-medium'>{t('Al crear un alumno nuevo')}</legend>
           <div className='flex flex-wrap gap-2'>
             {([null, ...connected] as (VideoProvider | null)[]).map((p) => (
               <label
@@ -149,7 +155,7 @@ export function VideoSettings({
                   }
                   className='accent-[hsl(var(--primary))]'
                 />
-                {p ? `Crear su sala de ${PROVIDER_LABEL[p]}` : 'No crear sala'}
+                {p ? t('Crear su sala de {provider}', { provider: PROVIDER_LABEL[p] }) : t('No crear sala')}
               </label>
             ))}
           </div>
@@ -172,11 +178,12 @@ export function StudentRoom({
   available: VideoProvider[]
 }) {
   const { run, pending } = useServerAction()
+  const { t } = useI18n()
 
   if (provider) {
     return (
       <div className='flex flex-wrap items-center gap-2 text-sm'>
-        <StatusPill tone='success'>Sala de {PROVIDER_LABEL[provider]}</StatusPill>
+        <StatusPill tone='success'>{t('Sala de {provider}', { provider: PROVIDER_LABEL[provider] })}</StatusPill>
         {url && (
           <a href={url} target='_blank' rel='noopener noreferrer' className='hover:underline break-all'>
             {url}
@@ -188,11 +195,11 @@ export function StudentRoom({
           className='h-9 rounded-full'
           disabled={pending}
           onClick={() => {
-            if (!window.confirm('¿Quitar esta sala de la ficha? La reunión no se borra en ' + PROVIDER_LABEL[provider] + '.')) return
+            if (!window.confirm(t('¿Quitar esta sala de la ficha? La reunión no se borra en {provider}.', { provider: PROVIDER_LABEL[provider] }))) return
             run(() => unlinkStudentRoomAction({ studentId }), { success: 'Sala quitada de la ficha.' })
           }}
         >
-          Quitar
+          {t('Quitar')}
         </Button>
       </div>
     )
@@ -209,11 +216,11 @@ export function StudentRoom({
           disabled={pending}
           onClick={() =>
             run(() => createStudentRoomAction({ studentId, provider: p }), {
-              success: `Sala de ${PROVIDER_LABEL[p]} creada. Comparte el enlace con el alumno.`,
+              success: t('Sala de {provider} creada. Comparte el enlace con el alumno.', { provider: PROVIDER_LABEL[p] }),
             })
           }
         >
-          {pending ? <Loader2 className='animate-spin' aria-hidden /> : <Video aria-hidden />} Crear sala de {PROVIDER_LABEL[p]}
+          {pending ? <Loader2 className='animate-spin' aria-hidden /> : <Video aria-hidden />} {t('Crear sala de {provider}', { provider: PROVIDER_LABEL[p] })}
         </Button>
       ))}
     </div>

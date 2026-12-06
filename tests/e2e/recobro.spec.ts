@@ -23,7 +23,8 @@ test('recobro: quien debe sale en Cobros y se le reclama con el detalle de lo pe
   const run = page.getByRole('dialog', { name: /^Reclamar pagos · 1 de \d+$/ })
   await expect(run.getByText(/Ana Ejemplo · debe/)).toBeVisible()
   await expect(run.getByLabel('Mensaje (puedes editarlo)')).toHaveValue(
-    /^Hola Ana! Te recuerdo que tienes pendiente 20,00\s€:\n· Clase \d\d\/\d\d\/\d{4} 18:00: 20,00\s€\nPuedes pagarlo/,
+    // Otras pruebas pueden dejarle más clases pendientes: basta con que salga el detalle.
+    /^Hola Ana! Te recuerdo que tienes pendiente \d+,\d\d\s€:\n(· Clase \d\d\/\d\d\/\d{4} \d\d:\d\d: 20,00\s€\n)+Puedes pagarlo/,
   )
   const popup = context.waitForEvent('page')
   await run.getByRole('link', { name: 'Abrir en WhatsApp Web' }).click()

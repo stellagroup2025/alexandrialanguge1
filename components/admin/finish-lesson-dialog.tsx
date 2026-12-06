@@ -12,6 +12,7 @@ import { formatCents } from '@/lib/admin/money'
 import { formatDateTime, formatDayLong, zonedParts } from '@/lib/admin/dates'
 import type { LessonView } from '@/lib/admin/queries'
 import { useAdminData } from './admin-data'
+import { useI18n } from './i18n'
 import { WhatsAppDialog } from './whatsapp-dialog'
 import { Field, MoneyInput, newIdempotencyKey, Notice, Sheet } from './ui'
 import { useServerAction } from './use-server-action'
@@ -38,6 +39,7 @@ export function FinishLessonDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const { t, lang } = useI18n()
   const s = lesson.student
   const initialOption = useMemo(
     () =>
@@ -74,9 +76,9 @@ export function FinishLessonDialog({
 
   const chargesMoney = !['monthly', 'package', 'free'].includes(option)
   const hints: string[] = []
-  if (s.credit_cents > 0) hints.push(`Tiene ${formatCents(s.credit_cents)} a favor.`)
-  if (s.balance_cents > 0) hints.push(`Debe ${formatCents(s.balance_cents)} de antes.`)
-  if (s.billing_mode === 'package') hints.push(`Bono: ${s.package_remaining} sesiones disponibles.`)
+  if (s.credit_cents > 0) hints.push(t('Tiene {amount} a favor.', { amount: formatCents(s.credit_cents) }))
+  if (s.balance_cents > 0) hints.push(t('Debe {amount} de antes.', { amount: formatCents(s.balance_cents) }))
+  if (s.billing_mode === 'package') hints.push(t('Bono: {n} sesiones disponibles.', { n: s.package_remaining }))
 
   async function submit() {
     if (price === null) return
@@ -93,14 +95,18 @@ export function FinishLessonDialog({
       {
         success: (res) => {
           if (!res.ok) return null
-          const extra = res.warnings.map((w) => WARNING_TEXT[w]).filter(Boolean).join(' ')
+          const extra = res.warnings
+            .map((w) => WARNING_TEXT[w])
+            .filter(Boolean)
+            .map((w) => t(w))
+            .join(' ')
           const tail =
             res.sessionsRemaining !== null && res.sessionsRemaining !== undefined
-              ? ` Quedan ${res.sessionsRemaining} sesiones de bono.`
+              ? ` ${t('Quedan {n} sesiones de bono.', { n: res.sessionsRemaining })}`
               : res.openCents > 0
-                ? ` Pendiente: ${formatCents(res.openCents)}.`
+                ? ` ${t('Pendiente: {amount}.', { amount: formatCents(res.openCents) })}`
                 : ''
-          return `Clase de ${s.first_name} finalizada.${tail} ${extra}`.trim()
+          return `${t('Clase de {name} finalizada.', { name: s.first_name })}${tail} ${extra}`.trim()
         },
       },
     )
@@ -121,7 +127,7 @@ export function FinishLessonDialog({
         templates={data.templates}
         vars={{ nombre: s.first_name, importe: formatCents(paid), fecha: formatDayLong(parts.date), hora: parts.time }}
         defaultTemplate='payment_received'
-        intro={`Clase finalizada y ${formatCents(paid)} cobrados. ¿Le mandas la confirmación?`}
+        intro={t('Clase finalizada y {amount} cobrados. ¿Le mandas la confirmación?', { amount: formatCents(paid) })}
       />
     )
   }
@@ -130,18 +136,22 @@ export function FinishLessonDialog({
     <Sheet
       open={open}
       onOpenChange={(o) => !pending && onOpenChange(o)}
-      title='Finalizar clase'
-      description={`${studentName(s)} · ${formatDateTime(lesson.starts_at, timezone)}`}
+      title={t('Finalizar clase')}
+      description={`${studentName(s)} · ${formatDateTime(lesson.starts_at, timezone, lang)}`}
     >
       <div className='space-y-4'>
         {lesson.attendance?.state === 'absent' && (
-          <Notice>Según la videollamada, {s.first_name} no se conectó a su sala. Compruébalo antes de cobrar.</Notice>
+          <Notice>
+            {t('Según la videollamada, {name} no se conectó a su sala. Compruébalo antes de cobrar.', { name: s.first_name })}
+          </Notice>
         )}
         {lesson.attendance && lesson.attendance.state !== 'absent' && (
-          <Notice tone='info'>Según la videollamada, {s.first_name} se conectó {lesson.attendance.minutes} min.</Notice>
+          <Notice tone='info'>
+            {t('Según la videollamada, {name} se conectó {min} min.', { name: s.first_name, min: lesson.attendance.minutes })}
+          </Notice>
         )}
         <fieldset>
-          <legend className='text-sm font-medium mb-2'>Cobro</legend>
+          <legend className='text-sm font-medium mb-2'>{t('Cobro')}</legend>
           <div className='grid grid-cols-1 sm:grid-cols-2 gap-2' role='radiogroup'>
             {FINISH_OPTIONS.map((o) => {
               const disabled = o.value === 'package' && s.package_remaining <= 0
@@ -163,7 +173,7 @@ export function FinishLessonDialog({
                     onChange={() => setOption(o.value)}
                     className='accent-[hsl(var(--primary))]'
                   />
-                  {o.label}
+                  {t(o.label)}
                   {o.value === 'package' && <span className='ml-auto text-xs text-muted-foreground'>{s.package_remaining}</span>}
                 </label>
               )
@@ -173,7 +183,9 @@ export function FinishLessonDialog({
 
         {hints.length > 0 && <Notice tone='info'>{hints.join(' ')}</Notice>}
         {option === 'prepaid' && s.credit_cents < (price ?? 0) && (
-          <Notice>El saldo a favor ({formatCents(s.credit_cents)}) no cubre la clase; el resto quedará pendiente.</Notice>
+          <Notice>
+            {t('El saldo a favor ({amount}) no cubre la clase; el resto quedará pendiente.', { amount: formatCents(s.credit_cents) })}
+          </Notice>
         )}
 
         <div className='grid grid-cols-2 gap-3'>
@@ -201,13 +213,13 @@ export function FinishLessonDialog({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
-            placeholder='Qué habéis trabajado, deberes…'
+            placeholder={t('Qué habéis trabajado, deberes…')}
           />
         </Field>
 
         <div className='flex flex-col-reverse sm:flex-row gap-2 pt-1'>
           <Button variant='outline' className='h-11 rounded-full sm:flex-1' onClick={() => onOpenChange(false)} disabled={pending}>
-            Cancelar
+            {t('Cancelar')}
           </Button>
           <Button
             className='h-12 rounded-full sm:flex-1 text-base'
@@ -215,7 +227,7 @@ export function FinishLessonDialog({
             disabled={pending || price === null || duration < 5 || duration > 600}
           >
             {pending && <Loader2 className='animate-spin' aria-hidden />}
-            Confirmar
+            {t('Confirmar')}
           </Button>
         </div>
       </div>

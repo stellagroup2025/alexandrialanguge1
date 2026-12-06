@@ -2,6 +2,7 @@
 
 import { z } from 'zod'
 import { createSeries } from '@/lib/admin/series'
+import { getI18n } from '@/lib/i18n/server'
 import { cents, duration, fail, hhmm, isoDate, optionalText, optionalUrl, runAction, uuid, type ActionResult } from './shared'
 
 /**
@@ -89,7 +90,10 @@ export async function importCalendarAction(input: z.input<typeof importSchema>):
       let existing: Existing | null = null
       if (g.studentId) {
         const { data } = await ctx.supabase.from('students').select(fields).eq('id', g.studentId).eq('workspace_id', ctx.workspaceId).maybeSingle()
-        if (!data) return { ok: false, error: `No se encuentra el alumno elegido para «${g.firstName}».` }
+        if (!data) {
+          const { t } = await getI18n()
+          return { ok: false, error: t('No se encuentra el alumno elegido para «{name}».', { name: g.firstName }) }
+        }
         existing = data
       } else {
         const { data: all } = await ctx.supabase.from('students').select(fields).eq('workspace_id', ctx.workspaceId).neq('status', 'archived')
@@ -172,7 +176,10 @@ export async function importCalendarAction(input: z.input<typeof importSchema>):
           },
           { checkOverlaps: false },
         )
-        if (!r.ok) return { ok: false, error: `${g.firstName}: ${r.error}` }
+        if (!r.ok) {
+          const { t } = await getI18n()
+          return { ok: false, error: `${g.firstName}: ${t(r.error)}` }
+        }
         lessons += r.created ?? 0
 
         // Clases de la serie que en Google estaban quitadas o movidas.

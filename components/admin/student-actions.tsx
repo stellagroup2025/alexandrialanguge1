@@ -24,6 +24,7 @@ import { StudentFormDialog, type StudentFormValues } from './student-form-dialog
 import { Field, MoneyInput, NativeSelect, newIdempotencyKey, Notice, Sheet } from './ui'
 import { useServerAction } from './use-server-action'
 import { WhatsAppDialog } from './whatsapp-dialog'
+import { useI18n } from './i18n'
 
 type Kind = 'pay' | 'wa' | 'edit' | 'package' | 'adjust' | 'refund' | 'erase' | null
 
@@ -45,13 +46,14 @@ export function StudentActions({
   packages: { id: string; name: string; sessions: number; price_cents: number; valid_days: number | null }[]
   waVars: TemplateVars
 }) {
+  const { t } = useI18n()
   const data = useAdminData()
   const [dialog, setDialog] = useState<Kind>(null)
   const { run, pending } = useServerAction()
   const close = (o: boolean) => !o && setDialog(null)
 
   async function setStatus(s: StudentStatus) {
-    if (s === 'archived' && !window.confirm('¿Archivar? Se eliminarán sus clases futuras programadas. El historial y los cobros se conservan.')) return
+    if (s === 'archived' && !window.confirm(t('¿Archivar? Se eliminarán sus clases futuras programadas. El historial y los cobros se conservan.'))) return
     await run(() => setStudentStatusAction({ id: student.id, status: s }), {
       success: s === 'archived' ? 'Alumno archivado.' : s === 'paused' ? 'Alumno en pausa.' : 'Alumno reactivado.',
     })
@@ -60,50 +62,50 @@ export function StudentActions({
   return (
     <div className='flex flex-wrap gap-2'>
       <Button className='h-10 rounded-full' onClick={() => setDialog('pay')}>
-        <Euro aria-hidden /> Registrar pago
+        <Euro aria-hidden /> {t('Registrar pago')}
       </Button>
       <Button variant='outline' className='h-10 rounded-full' onClick={() => setDialog('wa')}>
-        <MessageCircle aria-hidden /> Mensaje
+        <MessageCircle aria-hidden /> {t('Mensaje')}
       </Button>
-      {status !== 'archived' && <NewLessonButton studentId={student.id} label='Clase' />}
+      {status !== 'archived' && <NewLessonButton studentId={student.id} label={t('Clase')} />}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant='outline' size='icon' className='h-10 w-10 rounded-full' aria-label='Más acciones'>
+          <Button variant='outline' size='icon' className='h-10 w-10 rounded-full' aria-label={t('Más acciones')}>
             {pending ? <Loader2 className='animate-spin' /> : <MoreHorizontal />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-60'>
           <DropdownMenuItem onSelect={() => setDialog('edit')}>
-            <Pencil /> Editar datos
+            <Pencil /> {t('Editar datos')}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog('package')}>
-            <Package /> Vender bono
+            <Package /> {t('Vender bono')}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog('adjust')}>
-            <Scale /> Ajuste / saldo inicial
+            <Scale /> {t('Ajuste / saldo inicial')}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog('refund')} disabled={creditCents <= 0}>
-            <Undo2 /> Devolver saldo a favor
+            <Undo2 /> {t('Devolver saldo a favor')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {status === 'active' && (
             <DropdownMenuItem onSelect={() => setStatus('paused')}>
-              <Pause /> Poner en pausa
+              <Pause /> {t('Poner en pausa')}
             </DropdownMenuItem>
           )}
           {status !== 'active' && !erased && (
             <DropdownMenuItem onSelect={() => setStatus('active')}>
-              {status === 'archived' ? <ArchiveRestore /> : <Play />} {status === 'archived' ? 'Recuperar' : 'Reactivar'}
+              {status === 'archived' ? <ArchiveRestore /> : <Play />} {status === 'archived' ? t('Recuperar') : t('Reactivar')}
             </DropdownMenuItem>
           )}
           {status !== 'archived' && (
             <DropdownMenuItem onSelect={() => setStatus('archived')} className='text-red-700 focus:text-red-700'>
-              <Archive /> Archivar
+              <Archive /> {t('Archivar')}
             </DropdownMenuItem>
           )}
           {status === 'archived' && !erased && data.role !== 'teacher' && (
             <DropdownMenuItem onSelect={() => setDialog('erase')} className='text-red-700 focus:text-red-700'>
-              <Trash2 /> Borrar datos personales
+              <Trash2 /> {t('Borrar datos personales')}
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -154,6 +156,7 @@ function SellPackageDialog({
   packages: { id: string; name: string; sessions: number; price_cents: number; valid_days: number | null }[]
   onOpenChange: (o: boolean) => void
 }) {
+  const { t } = useI18n()
   const { timezone } = useAdminData()
   const { run, pending } = useServerAction()
   const keyRef = useRef(newIdempotencyKey())
@@ -201,10 +204,10 @@ function SellPackageDialog({
             <NativeSelect id='pk-id' value={pkgId} onChange={(e) => setPkgId(e.target.value)}>
               {packages.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} · {p.sessions} clases · {formatCents(p.price_cents)}
+                  {p.name} · {t('{n} clases', { n: p.sessions })} · {formatCents(p.price_cents)}
                 </option>
               ))}
-              <option value=''>Personalizado…</option>
+              <option value=''>{t('Personalizado…')}</option>
             </NativeSelect>
           </Field>
         )}
@@ -224,16 +227,16 @@ function SellPackageDialog({
         </div>
         <Field label='¿Lo ha pagado ya?' htmlFor='pk-method'>
           <NativeSelect id='pk-method' value={method} onChange={(e) => setMethod(e.target.value)}>
-            <option value=''>No, queda pendiente</option>
+            <option value=''>{t('No, queda pendiente')}</option>
             {RECEIVED_METHODS.map((m) => (
               <option key={m} value={m}>
-                Sí, por {PAYMENT_METHOD_LABEL[m].toLowerCase()}
+                {t('Sí, por {method}', { method: t(PAYMENT_METHOD_LABEL[m]).toLowerCase() })}
               </option>
             ))}
           </NativeSelect>
         </Field>
         <Button className='w-full h-12 rounded-full' onClick={submit} disabled={pending || price === null || !name || sessions < 1}>
-          {pending && <Loader2 className='animate-spin' />} Guardar bono
+          {pending && <Loader2 className='animate-spin' />} {t('Guardar bono')}
         </Button>
       </div>
     </Sheet>
@@ -241,6 +244,7 @@ function SellPackageDialog({
 }
 
 function AdjustmentDialog({ studentId, onOpenChange }: { studentId: string; onOpenChange: (o: boolean) => void }) {
+  const { t } = useI18n()
   const { run, pending } = useServerAction()
   const keyRef = useRef(newIdempotencyKey())
   const [direction, setDirection] = useState<'debt' | 'credit'>('debt')
@@ -275,7 +279,7 @@ function AdjustmentDialog({ studentId, onOpenChange }: { studentId: string; onOp
             ] as const
           ).map(([v, label]) => (
             <label key={v} className='flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm min-h-[44px]'>
-              <input type='radio' name='adj-dir' checked={direction === v} onChange={() => setDirection(v)} /> {label}
+              <input type='radio' name='adj-dir' checked={direction === v} onChange={() => setDirection(v)} /> {t(label)}
             </label>
           ))}
         </div>
@@ -283,13 +287,13 @@ function AdjustmentDialog({ studentId, onOpenChange }: { studentId: string; onOp
           <MoneyInput id='adj-amount' valueCents={amount} onChange={setAmount} />
         </Field>
         <Field label='Motivo' htmlFor='adj-reason'>
-          <Input id='adj-reason' value={reason} onChange={(e) => setReason(e.target.value)} className='h-11' maxLength={200} placeholder='Ej.: saldo pendiente antes de usar el panel' />
+          <Input id='adj-reason' value={reason} onChange={(e) => setReason(e.target.value)} className='h-11' maxLength={200} placeholder={t('Ej.: saldo pendiente antes de usar el panel')} />
         </Field>
         <label className='flex items-center gap-2 text-sm'>
-          <input type='checkbox' checked={opening} onChange={(e) => setOpening(e.target.checked)} /> Es el saldo inicial (al empezar a usar el panel)
+          <input type='checkbox' checked={opening} onChange={(e) => setOpening(e.target.checked)} /> {t('Es el saldo inicial (al empezar a usar el panel)')}
         </label>
         <Button className='w-full h-12 rounded-full' onClick={submit} disabled={pending || !amount || reason.trim().length < 3}>
-          {pending && <Loader2 className='animate-spin' />} Guardar ajuste
+          {pending && <Loader2 className='animate-spin' />} {t('Guardar ajuste')}
         </Button>
       </div>
     </Sheet>
@@ -297,6 +301,7 @@ function AdjustmentDialog({ studentId, onOpenChange }: { studentId: string; onOp
 }
 
 function RefundDialog({ studentId, creditCents, onOpenChange }: { studentId: string; creditCents: number; onOpenChange: (o: boolean) => void }) {
+  const { t } = useI18n()
   const { run, pending } = useServerAction()
   const keyRef = useRef(newIdempotencyKey())
   const [amount, setAmount] = useState<number | null>(creditCents)
@@ -313,9 +318,9 @@ function RefundDialog({ studentId, creditCents, onOpenChange }: { studentId: str
   }
 
   return (
-    <Sheet open onOpenChange={(o) => !pending && onOpenChange(o)} title='Devolver saldo a favor' description={`Disponible: ${formatCents(creditCents)}`}>
+    <Sheet open onOpenChange={(o) => !pending && onOpenChange(o)} title='Devolver saldo a favor' description={t('Disponible: {amount}', { amount: formatCents(creditCents) })}>
       <div className='space-y-3'>
-        <Notice tone='info'>Registra aquí el dinero que ya has devuelto al alumno. Se descuenta de lo cobrado en los informes.</Notice>
+        <Notice tone='info'>{t('Registra aquí el dinero que ya has devuelto al alumno. Se descuenta de lo cobrado en los informes.')}</Notice>
         <div className='grid grid-cols-2 gap-3'>
           <Field label='Importe' htmlFor='rf-amount'>
             <MoneyInput id='rf-amount' valueCents={amount} onChange={setAmount} />
@@ -324,7 +329,7 @@ function RefundDialog({ studentId, creditCents, onOpenChange }: { studentId: str
             <NativeSelect id='rf-method' value={method} onChange={(e) => setMethod(e.target.value)}>
               {RECEIVED_METHODS.map((m) => (
                 <option key={m} value={m}>
-                  {PAYMENT_METHOD_LABEL[m]}
+                  {t(PAYMENT_METHOD_LABEL[m])}
                 </option>
               ))}
             </NativeSelect>
@@ -338,7 +343,7 @@ function RefundDialog({ studentId, creditCents, onOpenChange }: { studentId: str
           onClick={submit}
           disabled={pending || !amount || amount > creditCents || reason.trim().length < 3}
         >
-          {pending && <Loader2 className='animate-spin' />} Registrar devolución
+          {pending && <Loader2 className='animate-spin' />} {t('Registrar devolución')}
         </Button>
       </div>
     </Sheet>
@@ -347,6 +352,7 @@ function RefundDialog({ studentId, creditCents, onOpenChange }: { studentId: str
 
 /** Borrado de datos personales (derecho de supresión). Irreversible: se pide escribir BORRAR. */
 function EraseDialog({ studentId, name, onOpenChange }: { studentId: string; name: string; onOpenChange: (o: boolean) => void }) {
+  const { t } = useI18n()
   const [confirm, setConfirm] = useState('')
   const { run, pending } = useServerAction()
 
@@ -360,16 +366,16 @@ function EraseDialog({ studentId, name, onOpenChange }: { studentId: string; nam
   return (
     <Sheet open onOpenChange={(o) => !pending && onOpenChange(o)} title='Borrar datos personales' description={name}>
       <div className='space-y-3 text-sm'>
-        <p>Para cuando un alumno pide que se borren sus datos. Se borran para siempre:</p>
+        <p>{t('Para cuando un alumno pide que se borren sus datos. Se borran para siempre:')}</p>
         <ul className='list-disc pl-5 space-y-0.5'>
-          <li>nombre (pasa a «Alumno borrado»), teléfono, email, objetivos y notas privadas;</li>
-          <li>datos del responsable de pago y enlace de videollamada;</li>
-          <li>notas de sus clases, mensajes de WhatsApp registrados y conexiones a la videollamada.</li>
+          <li>{t('nombre (pasa a «Alumno borrado»), teléfono, email, objetivos y notas privadas;')}</li>
+          <li>{t('datos del responsable de pago y enlace de videollamada;')}</li>
+          <li>{t('notas de sus clases, mensajes de WhatsApp registrados y conexiones a la videollamada.')}</li>
         </ul>
         <p>
-          Se conservan, sin nombre, las fechas e importes de clases, cargos y pagos (los necesitas para tus cuentas).
+          {t('Se conservan, sin nombre, las fechas e importes de clases, cargos y pagos (los necesitas para tus cuentas).')}
         </p>
-        <Notice tone='danger'>No se puede deshacer. Las copias de seguridad de Supabase los guardan unos días más hasta que caducan.</Notice>
+        <Notice tone='danger'>{t('No se puede deshacer. Las copias de seguridad de Supabase los guardan unos días más hasta que caducan.')}</Notice>
         <Field label='Escribe BORRAR para confirmar' htmlFor='erase-confirm'>
           <Input id='erase-confirm' value={confirm} onChange={(e) => setConfirm(e.target.value)} className='h-11' autoComplete='off' />
         </Field>
@@ -379,7 +385,7 @@ function EraseDialog({ studentId, name, onOpenChange }: { studentId: string; nam
           disabled={pending || confirm.trim() !== 'BORRAR'}
           onClick={submit}
         >
-          {pending ? <Loader2 className='animate-spin' aria-hidden /> : <Trash2 aria-hidden />} Borrar para siempre
+          {pending ? <Loader2 className='animate-spin' aria-hidden /> : <Trash2 aria-hidden />} {t('Borrar para siempre')}
         </Button>
       </div>
     </Sheet>

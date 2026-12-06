@@ -25,6 +25,8 @@ export async function createSeries(
     durationMin: number
     priceCents: number
     lessonType: string
+    /** Serie de una clase en grupo. */
+    groupId?: string | null
   },
   opts: { checkOverlaps?: boolean } = {},
 ): Promise<SaveLessonResult & { ruleId?: string }> {
@@ -44,6 +46,7 @@ export async function createSeries(
       lesson_type: s.lessonType,
       starts_on: s.startsOn,
       until: s.until,
+      group_id: s.groupId ?? null,
     })
     .select('id')
     .single()

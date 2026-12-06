@@ -2,6 +2,7 @@ import 'server-only'
 import type { AdminContext } from '@/lib/admin/context'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { redactForLog } from '@/lib/admin/errors'
+import { interpolate, type T } from '@/lib/i18n/core'
 import { IntegrationError, missingEnv, PROVIDER_LABEL, VIDEO_PROVIDERS, type VideoProvider } from './config'
 import { googleCreateSpace, googleListConferences, googleListParticipants, meetParticipantToRow } from './google'
 import { getAccessToken, setConnectionError } from './store'
@@ -43,7 +44,7 @@ export async function loadVideoStatus(ctx: AdminContext): Promise<VideoStatus[]>
 
 /** Crea la sala permanente del alumno en Zoom o Meet y la guarda en su ficha. */
 export async function createStudentRoom(ctx: AdminContext, studentId: string, provider: VideoProvider) {
-  if (missingEnv(provider).length) throw new IntegrationError(`${PROVIDER_LABEL[provider]} no está configurado.`, 'not_configured')
+  if (missingEnv(provider).length) throw new IntegrationError('{provider} no está configurado.', 'not_configured', { provider: PROVIDER_LABEL[provider] })
   const { data: student, error } = await ctx.supabase
     .from('students')
     .select('id, first_name, last_name, meeting_provider')
@@ -196,9 +197,12 @@ export async function syncGoogleAttendance(workspaceId: string, opts: { force?: 
   return { synced: true, added }
 }
 
-/** Mensaje para la profesora a partir de un error de integración (sin detalles internos). */
-export function integrationErrorMessage(e: unknown): string {
-  if (e instanceof IntegrationError) return e.message
+/**
+ * Mensaje para la profesora a partir de un error de integración (sin detalles
+ * internos). `t` lo traduce al idioma del panel (por defecto, en español).
+ */
+export function integrationErrorMessage(e: unknown, t: T = interpolate): string {
+  if (e instanceof IntegrationError) return t(e.key, e.vars)
   console.error('[video]', redactForLog(e))
-  return 'No se ha podido completar con el servicio de videollamadas. Inténtalo de nuevo.'
+  return t('No se ha podido completar con el servicio de videollamadas. Inténtalo de nuevo.')
 }

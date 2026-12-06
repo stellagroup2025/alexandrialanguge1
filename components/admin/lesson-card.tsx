@@ -40,8 +40,10 @@ import { lessonPaymentState, lessonStatusState, type Tone } from '@/lib/admin/le
 import { formatCents } from '@/lib/admin/money'
 import { formatDateNumeric, formatDayLong, formatTime, zonedParts } from '@/lib/admin/dates'
 import type { LessonView } from '@/lib/admin/queries'
-import { attendanceLabel, type Attendance } from '@/lib/integrations/attendance'
+import type { T } from '@/lib/i18n/core'
+import type { Attendance } from '@/lib/integrations/attendance'
 import { useAdminData } from './admin-data'
+import { useI18n } from './i18n'
 import { FinishLessonDialog } from './finish-lesson-dialog'
 import { LessonFormDialog } from './lesson-form-dialog'
 import { PaymentDialog } from './payment-dialog'
@@ -59,6 +61,13 @@ const CONFIRM_TONE: Record<string, Tone> = {
   change_requested: 'warning',
 }
 
+/** Texto de asistencia (Zoom/Meet) para el panel, en el idioma del panel. */
+function attendanceText(a: Attendance, t: T) {
+  if (a.state === 'absent') return t('No se conectó')
+  if (a.state === 'in_call') return t('En la llamada · {n} min', { n: a.minutes })
+  return t('Se conectó · {n} min', { n: a.minutes })
+}
+
 type DialogKind = 'finish' | 'pay' | 'wa' | 'edit' | 'duplicate' | 'cancel' | 'reopen' | null
 
 export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView; highlight?: boolean; compact?: boolean }) {
@@ -70,6 +79,7 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
   const [cancelScope, setCancelScope] = useState<'single' | 'series'>('single')
   const { run, pending } = useServerAction()
   const links = usePanelLinks()
+  const { t, lang } = useI18n()
 
   const s = lesson.student
   const status = lessonStatusState(lesson.status, lesson.starts_at)
@@ -108,7 +118,9 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
 
   async function setConfirmation(value: string) {
     await run(() => setConfirmationAction({ lessonId: lesson.id, status: value }), {
-      success: `Marcada como: ${CONFIRMATION_LABEL[value as keyof typeof CONFIRMATION_LABEL].toLowerCase()}`,
+      success: t('Marcada como: {state}', {
+        state: t(CONFIRMATION_LABEL[value as keyof typeof CONFIRMATION_LABEL]).toLowerCase(),
+      }),
     })
   }
 
@@ -131,7 +143,7 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
   }
 
   async function doDelete() {
-    if (!window.confirm('¿Eliminar esta clase programada? Esta acción no se puede deshacer.')) return
+    if (!window.confirm(t('¿Eliminar esta clase programada? Esta acción no se puede deshacer.'))) return
     await run(() => deleteLessonAction({ lessonId: lesson.id }), { success: 'Clase eliminada.' })
   }
 
@@ -142,7 +154,7 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
         highlight && 'ring-2 ring-primary/40 border-primary/40',
         lesson.status === 'cancelled' && 'opacity-60',
       )}
-      aria-label={`Clase de ${studentName(s)} a las ${formatTime(lesson.starts_at, tz)}`}
+      aria-label={t('Clase de {name} a las {time}', { name: studentName(s), time: formatTime(lesson.starts_at, tz) })}
     >
       <div className='flex gap-3'>
         <div className='w-14 shrink-0 text-center'>
@@ -161,44 +173,44 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant='ghost' size='icon' className='h-9 w-9 -mr-1 shrink-0' aria-label='Más acciones'>
+                <Button variant='ghost' size='icon' className='h-9 w-9 -mr-1 shrink-0' aria-label={t('Más acciones')}>
                   {pending ? <Loader2 className='animate-spin' /> : <MoreHorizontal />}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end' className='w-60'>
                 {isOpen && (
                   <>
-                    <DropdownMenuLabel className='text-xs text-muted-foreground'>Confirmación</DropdownMenuLabel>
+                    <DropdownMenuLabel className='text-xs text-muted-foreground'>{t('Confirmación')}</DropdownMenuLabel>
                     {lesson.confirmation_status !== 'confirmed' && (
                       <DropdownMenuItem onSelect={() => setConfirmation('confirmed')}>
-                        <CheckCheck /> Marcar confirmada
+                        <CheckCheck /> {t('Marcar confirmada')}
                       </DropdownMenuItem>
                     )}
                     {lesson.confirmation_status !== 'change_requested' && (
                       <DropdownMenuItem onSelect={() => setConfirmation('change_requested')}>
-                        <CalendarClock /> Pide cambio de hora
+                        <CalendarClock /> {t('Pide cambio de hora')}
                       </DropdownMenuItem>
                     )}
                     {lesson.confirmation_status !== 'unconfirmed' && (
                       <DropdownMenuItem onSelect={() => setConfirmation('unconfirmed')}>
-                        <RotateCcw /> Quitar confirmación
+                        <RotateCcw /> {t('Quitar confirmación')}
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem onSelect={() => openWa('confirmation')}>
-                      <MessageCircle /> Pedir confirmación
+                      <MessageCircle /> {t('Pedir confirmación')}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onSelect={() => setDialog('edit')}>
-                      <CalendarClock /> Reprogramar / editar
+                      <CalendarClock /> {t('Reprogramar / editar')}
                     </DropdownMenuItem>
                   </>
                 )}
                 <DropdownMenuItem onSelect={() => setDialog('duplicate')}>
-                  <Copy /> Duplicar
+                  <Copy /> {t('Duplicar')}
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link href={links.student(s.id)} scroll={false}>
-                    <User /> Ficha del alumno
+                    <User /> {t('Ficha del alumno')}
                   </Link>
                 </DropdownMenuItem>
                 {isOpen && (
@@ -212,11 +224,11 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
                       }}
                       className='text-red-700 focus:text-red-700'
                     >
-                      <X /> Cancelar clase
+                      <X /> {t('Cancelar clase')}
                     </DropdownMenuItem>
                     {lesson.status === 'scheduled' && (
                       <DropdownMenuItem onSelect={doDelete} className='text-red-700 focus:text-red-700'>
-                        <Trash2 /> Eliminar (creada por error)
+                        <Trash2 /> {t('Eliminar (creada por error)')}
                       </DropdownMenuItem>
                     )}
                   </>
@@ -230,7 +242,7 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
                         setDialog('reopen')
                       }}
                     >
-                      <RotateCcw /> Reabrir (corregir)
+                      <RotateCcw /> {t('Reabrir (corregir)')}
                     </DropdownMenuItem>
                   </>
                 )}
@@ -247,10 +259,10 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
             )}
             {lesson.status !== 'cancelled' && <StatusPill tone={pay.tone}>{pay.label}</StatusPill>}
             {lesson.attendance && (
-              <StatusPill tone={ATTENDANCE_TONE[lesson.attendance.state]}>{attendanceLabel(lesson.attendance)}</StatusPill>
+              <StatusPill tone={ATTENDANCE_TONE[lesson.attendance.state]}>{attendanceText(lesson.attendance, t)}</StatusPill>
             )}
             {s.balance_cents > 0 && !compact && (
-              <StatusPill tone='warning'>Debe {formatCents(s.balance_cents)}</StatusPill>
+              <StatusPill tone='warning'>{t('Debe {amount}', { amount: formatCents(s.balance_cents) })}</StatusPill>
             )}
           </div>
 
@@ -258,17 +270,17 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
             <div className='mt-3 flex flex-wrap gap-2'>
               {isOpen && (
                 <Button size='sm' className='h-10 rounded-full px-4' onClick={() => setDialog('finish')}>
-                  <Check aria-hidden /> Finalizar
+                  <Check aria-hidden /> {t('Finalizar')}
                 </Button>
               )}
               {owes && (
                 <Button size='sm' className='h-10 rounded-full px-4' onClick={() => setDialog('pay')}>
-                  <Euro aria-hidden /> Cobrar {formatCents(lesson.charge!.open_cents)}
+                  <Euro aria-hidden /> {t('Cobrar {amount}', { amount: formatCents(lesson.charge!.open_cents) })}
                 </Button>
               )}
               {isDone && !owes && (
                 <Button size='sm' variant='outline' className='h-10 rounded-full' onClick={() => setDialog('pay')}>
-                  <Euro aria-hidden /> Pago
+                  <Euro aria-hidden /> {t('Pago')}
                 </Button>
               )}
               <Button
@@ -276,21 +288,21 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
                 variant='outline'
                 className='h-10 rounded-full'
                 onClick={() => openWa(isDone ? (owes ? 'payment_pending' : 'payment_received') : 'reminder')}
-                aria-label={`Mensaje a ${s.first_name}`}
+                aria-label={t('Mensaje a {name}', { name: s.first_name })}
               >
-                <MessageCircle aria-hidden /> <span className='hidden sm:inline'>Mensaje</span>
+                <MessageCircle aria-hidden /> <span className='hidden sm:inline'>{t('Mensaje')}</span>
               </Button>
               {isOpen && meetingUrl && (
                 <Button size='sm' variant='outline' className='h-10 rounded-full' asChild>
-                  <a href={meetingUrl} target='_blank' rel='noopener noreferrer' aria-label={`Entrar en ${meetingName(meetingUrl)}`}>
-                    <Video aria-hidden /> {meetingName(meetingUrl)}
+                  <a href={meetingUrl} target='_blank' rel='noopener noreferrer' aria-label={t('Entrar en {name}', { name: t(meetingName(meetingUrl)) })}>
+                    <Video aria-hidden /> {t(meetingName(meetingUrl))}
                   </a>
                 </Button>
               )}
             </div>
           )}
           {lesson.notes && !compact && <p className='mt-2 text-sm text-muted-foreground line-clamp-2'>
-              <span className='font-medium'>Notas:</span> {lesson.notes}
+              <span className='font-medium'>{t('Notas:')}</span> {lesson.notes}
             </p>}
         </div>
       </div>
@@ -340,7 +352,7 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
         />
       )}
       {dialog === 'cancel' && (
-        <Sheet open onOpenChange={(o) => !o && setDialog(null)} title='Cancelar clase' description={`${studentName(s)} · ${formatDayLong(parts.date)} ${parts.time}`}>
+        <Sheet open onOpenChange={(o) => !o && setDialog(null)} title='Cancelar clase' description={`${studentName(s)} · ${formatDayLong(parts.date, lang)} ${parts.time}`}>
           <div className='space-y-3'>
             <Field label='Motivo (opcional)' htmlFor='cancel-reason'>
               <Input id='cancel-reason' value={reason} onChange={(e) => setReason(e.target.value)} className='h-11' maxLength={500} />
@@ -355,14 +367,14 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
                 ).map(([v, label]) => (
                   <label key={v} className='flex items-center gap-2 text-sm min-h-[40px]'>
                     <input type='radio' name='cancel-scope' checked={cancelScope === v} onChange={() => setCancelScope(v)} />
-                    {label}
+                    {t(label)}
                   </label>
                 ))}
               </div>
             )}
-            <p className='text-xs text-muted-foreground'>No se genera ningún cargo. Después podrás avisar por WhatsApp.</p>
+            <p className='text-xs text-muted-foreground'>{t('No se genera ningún cargo. Después podrás avisar por WhatsApp.')}</p>
             <Button variant='destructive' className='w-full h-11 rounded-full' onClick={doCancel} disabled={pending}>
-              {pending && <Loader2 className='animate-spin' />} Cancelar clase
+              {pending && <Loader2 className='animate-spin' />} {t('Cancelar clase')}
             </Button>
           </div>
         </Sheet>
@@ -371,13 +383,15 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
         <Sheet open onOpenChange={(o) => !o && setDialog(null)} title='Reabrir clase' description='Para corregir una finalización hecha por error.'>
           <div className='space-y-3'>
             <p className='text-sm text-muted-foreground'>
-              El cargo de la clase se anulará (queda registrado), la sesión de bono se devolverá y cualquier pago quedará como saldo a favor.
+              {t(
+                'El cargo de la clase se anulará (queda registrado), la sesión de bono se devolverá y cualquier pago quedará como saldo a favor.',
+              )}
             </p>
             <Field label='Motivo' htmlFor='reopen-reason'>
               <Input id='reopen-reason' value={reason} onChange={(e) => setReason(e.target.value)} className='h-11' maxLength={500} />
             </Field>
             <Button className='w-full h-11 rounded-full' onClick={doReopen} disabled={pending || reason.trim().length < 3}>
-              {pending && <Loader2 className='animate-spin' />} Reabrir
+              {pending && <Loader2 className='animate-spin' />} {t('Reabrir')}
             </Button>
           </div>
         </Sheet>

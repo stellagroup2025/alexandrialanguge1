@@ -15,6 +15,8 @@ import { loadVideoStatus } from '@/lib/integrations/service'
 import { loadTeam } from '@/lib/admin/queries'
 import { TeamSettings } from '@/components/admin/team-settings'
 import { ROLE_LABEL } from '@/lib/admin/roles'
+import { getI18n } from '@/lib/i18n/server'
+import { LanguageSwitch } from '@/components/admin/language-switch'
 
 export async function SettingsPanel({ ctx, flash }: { ctx: AdminContext; flash: { video?: string; msg?: string } }) {
   const [templates, packages, timeOff, video, factors, mfaRequired, team] = await Promise.all([
@@ -27,9 +29,10 @@ export async function SettingsPanel({ ctx, flash }: { ctx: AdminContext; flash: 
     loadTeam(ctx),
   ])
   const factorId = factors.data?.totp[0]?.id ?? null
+  const { t } = await getI18n()
 
   return (
-    <PanelSheet title='Ajustes' description={`Zona horaria: ${ctx.timezone}`}>
+    <PanelSheet title='Ajustes' description={t('Zona horaria: {tz}', { tz: ctx.timezone })}>
       {ctx.seesAll && (
         <>
         <Section title='Preferencias' className='mt-0'>
@@ -55,8 +58,8 @@ export async function SettingsPanel({ ctx, flash }: { ctx: AdminContext; flash: 
         <Section title='Plantillas de WhatsApp' className='mt-2'>
           <div className='space-y-2'>
             <TemplateVariablesHelp />
-            {(templates.data ?? []).map((t) => (
-              <TemplateEditor key={t.key} template={t} />
+            {(templates.data ?? []).map((tpl) => (
+              <TemplateEditor key={tpl.key} template={tpl} />
             ))}
           </div>
         </Section>
@@ -68,18 +71,22 @@ export async function SettingsPanel({ ctx, flash }: { ctx: AdminContext; flash: 
       <Section title='Cuenta' className={ctx.seesAll ? 'mt-2' : 'mt-0'}>
         <div className='rounded-xl border bg-white p-4 space-y-3 text-sm'>
           <p>
-            Sesión iniciada como <span className='font-medium'>{ctx.email}</span> · {ROLE_LABEL[ctx.role]}
+            {t('Sesión iniciada como')} <span className='font-medium'>{ctx.email}</span> · {t(ROLE_LABEL[ctx.role])}
           </p>
+          <div className='flex flex-wrap items-center gap-2'>
+            <span>{t('Idioma del panel')}</span>
+            <LanguageSwitch />
+          </div>
           <MfaSettings factorId={factorId} required={mfaRequired} />
           <div className='flex flex-wrap gap-2'>
             <Button asChild variant='outline' className='h-10 rounded-full'>
               <Link href='/admin/restablecer'>
-                <KeyRound aria-hidden /> Cambiar contraseña
+                <KeyRound aria-hidden /> {t('Cambiar contraseña')}
               </Link>
             </Button>
             <form action={signOutAction}>
               <Button type='submit' variant='outline' className='h-10 rounded-full'>
-                <LogOut aria-hidden /> Cerrar sesión
+                <LogOut aria-hidden /> {t('Cerrar sesión')}
               </Button>
             </form>
           </div>

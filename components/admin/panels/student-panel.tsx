@@ -14,6 +14,7 @@ import { StudentRoom } from '@/components/admin/video-settings'
 import { loadVideoStatus } from '@/lib/integrations/service'
 import { EndSeriesButton, VoidButton } from '@/components/admin/void-button'
 import { EmptyState, Kpi, Section, StatusPill } from '@/components/admin/ui'
+import { getI18n } from '@/lib/i18n/server'
 
 /** Nombres de las plantillas de serie, para el historial de mensajes. */
 const TEMPLATE_LABEL: Record<string, string> = {
@@ -30,13 +31,14 @@ const TEMPLATE_LABEL: Record<string, string> = {
 /** Todo sobre un alumno, en un panel encima del calendario. */
 export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string }) {
   const tz = ctx.timezone
+  const { t, lang } = await getI18n()
   const s = uuidRegex.test(id)
     ? (await ctx.supabase.from('students').select('*').eq('id', id).eq('workspace_id', ctx.workspaceId).maybeSingle()).data
     : null
   if (!s) {
     return (
       <PanelSheet title='Alumno no encontrado'>
-        <EmptyState>Este alumno no existe o no tienes acceso.</EmptyState>
+        <EmptyState>{t('Este alumno no existe o no tienes acceso.')}</EmptyState>
       </PanelSheet>
     )
   }
@@ -95,7 +97,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
       id: p.id,
       type: 'payment' as const,
       date: zonedParts(p.received_at, tz).date,
-      label: `${PAYMENT_METHOD_LABEL[p.method]}${p.notes ? ` · ${p.notes}` : ''}`,
+      label: `${t(PAYMENT_METHOD_LABEL[p.method])}${p.notes ? ` · ${p.notes}` : ''}`,
       amount: p.amount_cents,
       voided: !!p.voided_at,
       voidReason: p.void_reason,
@@ -118,7 +120,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
 
   // Cuenta maestra y gerencia ven de quién es el alumno.
   const teacher = ctx.seesAll ? (await loadTeam(ctx)).find((m) => m.user_id === s.teacher_id) : undefined
-  const teacherLabel = ctx.seesAll ? (teacher ? teacher.display_name || teacher.email : 'Sin profesor asignado') : null
+  const teacherLabel = ctx.seesAll ? (teacher ? teacher.display_name || teacher.email : t('Sin profesor asignado')) : null
 
   return (
     <PanelSheet
@@ -126,11 +128,11 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
       description={
         <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
           {s.level && <StatusPill tone='info'>{s.level}</StatusPill>}
-          {s.status !== 'active' && <StatusPill tone='neutral'>{STUDENT_STATUS_LABEL[s.status]}</StatusPill>}
+          {s.status !== 'active' && <StatusPill tone='neutral'>{t(STUDENT_STATUS_LABEL[s.status])}</StatusPill>}
           {s.erased_at && <StatusPill tone='neutral'>Datos personales borrados</StatusPill>}
           {teacherLabel && <StatusPill tone={teacher ? 'info' : 'warning'}>{teacherLabel}</StatusPill>}
-          <span>{BILLING_MODE_LABEL[s.billing_mode]}</span>
-          {s.billing_mode === 'monthly_fixed' && s.monthly_fee_cents ? <span>· {formatCents(s.monthly_fee_cents)}/mes</span> : null}
+          <span>{t(BILLING_MODE_LABEL[s.billing_mode])}</span>
+          {s.billing_mode === 'monthly_fixed' && s.monthly_fee_cents ? <span>· {t('{amount}/mes', { amount: formatCents(s.monthly_fee_cents) })}</span> : null}
           <span>
             · {formatCents(s.default_price_cents)} / {s.default_duration_min} min
           </span>
@@ -150,7 +152,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
         )}
         {s.meeting_url && (
           <a href={s.meeting_url} target='_blank' rel='noopener noreferrer' className='inline-flex min-w-0 max-w-full items-center gap-1 hover:underline'>
-            <Video className='h-4 w-4 shrink-0' aria-hidden /> {meetingName(s.meeting_url)}:{' '}
+            <Video className='h-4 w-4 shrink-0' aria-hidden /> {t(meetingName(s.meeting_url))}:{' '}
             <span className='truncate'>{meetingShort(s.meeting_url)}</span>
           </a>
         )}
@@ -180,9 +182,9 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
           label={balanceCents < 0 ? 'Saldo a favor' : 'Pendiente'}
           value={formatCents(Math.abs(balanceCents))}
           tone={balanceCents > 0 ? ((b?.overdue_cents ?? 0) > 0 ? 'danger' : 'warning') : balanceCents < 0 ? 'success' : undefined}
-          hint={(b?.overdue_cents ?? 0) > 0 ? `${formatCents(b!.overdue_cents)} vencido` : undefined}
+          hint={(b?.overdue_cents ?? 0) > 0 ? t('{amount} vencido', { amount: formatCents(b!.overdue_cents) }) : undefined}
         />
-        <Kpi label='Bono disponible' value={activePackages.length ? `${packageRemaining} clases` : '—'} />
+        <Kpi label='Bono disponible' value={activePackages.length ? t('{n} clases', { n: packageRemaining }) : '—'} />
       </div>
 
       {s.private_notes && <p className='whitespace-pre-wrap rounded-xl border bg-white p-3 text-sm'>{s.private_notes}</p>}
@@ -190,12 +192,12 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
         <div className='grid gap-2 text-sm'>
           {s.goals && (
             <p className='rounded-xl border bg-white p-3'>
-              <span className='font-medium'>Objetivos:</span> {s.goals}
+              <span className='font-medium'>{t('Objetivos:')}</span> {s.goals}
             </p>
           )}
           {s.payer_name && (
             <p className='rounded-xl border bg-white p-3'>
-              <span className='font-medium'>Responsable de pago:</span> {s.payer_name} {s.payer_phone && `· ${s.payer_phone}`}
+              <span className='font-medium'>{t('Responsable de pago:')}</span> {s.payer_name} {s.payer_phone && `· ${s.payer_phone}`}
             </p>
           )}
         </div>
@@ -203,7 +205,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
 
       <Section title='Próximas clases' className='mt-2'>
         {upcoming.length === 0 ? (
-          <EmptyState>Sin clases programadas.</EmptyState>
+          <EmptyState>{t('Sin clases programadas.')}</EmptyState>
         ) : (
           <div className='space-y-2'>
             {upcoming.map((l) => (
@@ -215,15 +217,15 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
 
       <Section title='Horario fijo' className='mt-2'>
         {(rules.data ?? []).length === 0 ? (
-          <EmptyState>Sin horario fijo. Crea una clase y elige «Repetir».</EmptyState>
+          <EmptyState>{t('Sin horario fijo. Crea una clase y elige «Repetir».')}</EmptyState>
         ) : (
           <ul className='divide-y rounded-xl border bg-white'>
             {(rules.data ?? []).map((r) => (
               <li key={r.id} className='flex items-center justify-between gap-2 px-4 py-2.5 text-sm'>
                 <span>
-                  {r.weekdays.map((w) => WEEKDAY_LABELS[w]).join(', ')} · {r.local_time.slice(0, 5)} · {r.duration_min} min
-                  {r.interval_weeks > 1 && ` · cada ${r.interval_weeks} semanas`}
-                  {r.until && ` · hasta ${formatDateNumeric(r.until)}`}
+                  {r.weekdays.map((w) => t(WEEKDAY_LABELS[w])).join(', ')} · {r.local_time.slice(0, 5)} · {r.duration_min} min
+                  {r.interval_weeks > 1 && ` · ${t('cada {n} semanas', { n: r.interval_weeks })}`}
+                  {r.until && ` · ${t('hasta {date}', { date: formatDateNumeric(r.until, lang) })}`}
                 </span>
                 <EndSeriesButton ruleId={r.id} fromDate={addDays(today, 1)} />
               </li>
@@ -238,8 +240,8 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
             {(packages.data ?? []).map((p) => (
               <li key={p.student_package_id} className='flex items-center justify-between gap-2 px-4 py-2.5'>
                 <span>
-                  {p.name} · comprado {formatDateNumeric(p.purchased_on!)}
-                  {p.expires_on && ` · caduca ${formatDateNumeric(p.expires_on)}`}
+                  {p.name} · {t('comprado {date}', { date: formatDateNumeric(p.purchased_on!, lang) })}
+                  {p.expires_on && ` · ${t('caduca {date}', { date: formatDateNumeric(p.expires_on, lang) })}`}
                 </span>
                 <StatusPill tone={(p.sessions_remaining ?? 0) > 0 ? 'success' : 'neutral'}>
                   {p.sessions_remaining}/{p.sessions_total}
@@ -252,7 +254,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
 
       <Section title='Pagos y cargos' className='mt-2'>
         {movements.length === 0 ? (
-          <EmptyState>Sin cargos ni pagos todavía.</EmptyState>
+          <EmptyState>{t('Sin cargos ni pagos todavía.')}</EmptyState>
         ) : (
           <ul className='divide-y rounded-xl border bg-white text-sm'>
             {movements.map((m) => (
@@ -260,12 +262,12 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
                 <div className='flex items-center justify-between gap-2'>
                   <div className='min-w-0'>
                     <p className='truncate'>
-                      <span className='text-muted-foreground tabular'>{formatDateNumeric(m.date)}</span> · {m.label}
+                      <span className='text-muted-foreground tabular'>{formatDateNumeric(m.date, lang)}</span> · {m.label}
                     </p>
-                    {m.voided && <p className='text-xs'>Anulado: {m.voidReason}</p>}
+                    {m.voided && <p className='text-xs'>{t('Anulado: {reason}', { reason: m.voidReason ?? '' })}</p>}
                   </div>
                   <div className='flex items-center gap-1 shrink-0'>
-                    {m.type === 'charge' && !m.voided && m.open > 0 && <StatusPill tone='warning'>Pend. {formatCents(m.open)}</StatusPill>}
+                    {m.type === 'charge' && !m.voided && m.open > 0 && <StatusPill tone='warning'>{t('Pend. {amount}', { amount: formatCents(m.open) })}</StatusPill>}
                     <span className={m.type === 'payment' ? 'tabular font-medium text-emerald-700' : 'tabular font-medium'}>
                       {m.type === 'payment' ? '+' : '−'}
                       {formatCents(m.amount)}
@@ -281,7 +283,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
 
       <Section title='Clases anteriores' className='mt-2'>
         {history.length === 0 ? (
-          <EmptyState>Sin clases anteriores.</EmptyState>
+          <EmptyState>{t('Sin clases anteriores.')}</EmptyState>
         ) : (
           <ul className='divide-y rounded-xl border bg-white text-sm'>
             {history.map((l) => {
@@ -290,18 +292,18 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
               return (
                 <li key={l.id} className='flex flex-wrap items-center justify-between gap-2 px-4 py-2.5'>
                   <span className='tabular'>
-                    {formatDateTime(l.starts_at, tz)} · {l.duration_min} min
+                    {formatDateTime(l.starts_at, tz, lang)} · {l.duration_min} min
                   </span>
                   <span className='flex gap-1'>
-                    <StatusPill tone={st.tone}>{st.label}</StatusPill>
-                    {l.status === 'completed' && <StatusPill tone={pay.tone}>{pay.label}</StatusPill>}
+                    <StatusPill tone={st.tone}>{t(st.label)}</StatusPill>
+                    {l.status === 'completed' && <StatusPill tone={pay.tone}>{t(pay.label)}</StatusPill>}
                   </span>
                 </li>
               )
             })}
           </ul>
         )}
-        <p className='mt-2 text-xs text-muted-foreground'>Para finalizar o corregir una clase, tócala en el calendario.</p>
+        <p className='mt-2 text-xs text-muted-foreground'>{t('Para finalizar o corregir una clase, tócala en el calendario.')}</p>
       </Section>
 
       {(messages.data ?? []).length > 0 && (
@@ -309,9 +311,9 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
           <ul className='text-sm text-muted-foreground space-y-1'>
             {(messages.data ?? []).map((m) => (
               <li key={m.id}>
-                {formatDateTime(m.created_at, tz)} · {m.channel === 'email_link' ? 'Email' : 'WhatsApp'} ·{' '}
-                {(m.template_key && TEMPLATE_LABEL[m.template_key]) ?? m.template_key ?? 'mensaje libre'} ·{' '}
-                {m.status === 'sent' ? 'enviado' : 'abierto (sin confirmar envío)'}
+                {formatDateTime(m.created_at, tz, lang)} · {m.channel === 'email_link' ? 'Email' : 'WhatsApp'} ·{' '}
+                {(m.template_key && TEMPLATE_LABEL[m.template_key] && t(TEMPLATE_LABEL[m.template_key])) ?? m.template_key ?? t('mensaje libre')} ·{' '}
+                {m.status === 'sent' ? t('enviado') : t('abierto (sin confirmar envío)')}
               </li>
             ))}
           </ul>

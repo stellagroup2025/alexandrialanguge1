@@ -8,8 +8,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createBrowserSupabase } from '@/lib/supabase/client'
 import { AuthCard } from '@/components/admin/auth-card'
+import { useI18n } from '@/components/admin/i18n'
 
 export default function RecoverPage() {
+  const { t } = useI18n()
   const [email, setEmail] = useState('')
   const [state, setState] = useState<'idle' | 'loading' | 'sent'>('idle')
 
@@ -29,24 +31,24 @@ export default function RecoverPage() {
       {state === 'sent' ? (
         <div className='space-y-4 text-sm'>
           <p role='status' className='rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-emerald-900'>
-            Si el email corresponde a una cuenta del panel, recibirás un enlace en unos minutos.
+            {t('Si el email corresponde a una cuenta del panel, recibirás un enlace en unos minutos.')}
           </p>
           <Link href='/admin/login' className='block text-center text-primary hover:underline'>
-            Volver al acceso
+            {t('Volver al acceso')}
           </Link>
         </div>
       ) : (
         <form onSubmit={onSubmit} className='space-y-4'>
           <div className='space-y-1.5'>
-            <Label htmlFor='email'>Email</Label>
+            <Label htmlFor='email'>{t('Email')}</Label>
             <Input id='email' type='email' required value={email} onChange={(e) => setEmail(e.target.value)} className='h-11' />
           </div>
           <Button type='submit' className='w-full h-11 rounded-full' disabled={state === 'loading' || !email}>
             {state === 'loading' && <Loader2 className='animate-spin' aria-hidden />}
-            Enviar enlace
+            {t('Enviar enlace')}
           </Button>
           <Link href='/admin/login' className='block text-center text-sm text-muted-foreground hover:underline'>
-            Volver
+            {t('Volver')}
           </Link>
         </form>
       )}

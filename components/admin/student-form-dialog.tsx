@@ -16,6 +16,7 @@ import { useServerAction } from './use-server-action'
 import { startNavigation } from './navigation-progress'
 import { usePanelLinks } from './panel-sheet'
 import { useAdminData } from './admin-data'
+import { useI18n } from './i18n'
 
 export type StudentFormValues = {
   id?: string
@@ -60,6 +61,7 @@ export function StudentFormDialog({
   /** Se llama con el id del alumno recién creado (p. ej. para enlazar un contacto de la web). */
   onCreated?: (id: string) => void | Promise<void>
 }) {
+  const { t } = useI18n()
   const router = useRouter()
   const links = usePanelLinks()
   const { run, pending } = useServerAction()
@@ -81,9 +83,9 @@ export function StudentFormDialog({
     if (open) {
       setV(initial ?? blank(defaults, defaultTeacher))
       setWithSchedule(!!slot)
-      const t = slot?.date ?? todayIso(timezone)
-      setStartsOn(t)
-      setWeekdays([isoWeekday(t)])
+      const d = slot?.date ?? todayIso(timezone)
+      setStartsOn(d)
+      setWeekdays([isoWeekday(d)])
       setTime(slot?.time ?? '17:00')
       setFreq(slot ? 'once' : 'weekly')
       setShowMore(!!initial?.payer_name || !!initial?.goals)
@@ -124,8 +126,8 @@ export function StudentFormDialog({
           res.ok
             ? isEdit
               ? 'Alumno actualizado.'
-              : `Alumno creado${res.created ? ` con ${res.created} clases programadas` : ''}.${
-                  res.overlaps?.length ? ` Atención: ${res.overlaps.length} clases se solapan.` : ''
+              : `${res.created ? t('Alumno creado con {n} clases programadas.', { n: res.created }) : t('Alumno creado.')}${
+                  res.overlaps?.length ? ` ${t('Atención: {n} clases se solapan.', { n: res.overlaps.length })}` : ''
                 }${res.room ? ` ${res.room}` : ''}`
             : null,
       },
@@ -174,10 +176,10 @@ export function StudentFormDialog({
           {pickTeacher && (
             <Field label='Profesor/a' htmlFor='st-teacher' hint='Sólo esa persona (y la gerencia) verá a este alumno.'>
               <NativeSelect id='st-teacher' value={v.teacher_id ?? ''} onChange={(e) => set('teacher_id', e.target.value || null)}>
-                <option value=''>Sin asignar</option>
-                {data.teachers.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
+                <option value=''>{t('Sin asignar')}</option>
+                {data.teachers.map((tc) => (
+                  <option key={tc.id} value={tc.id}>
+                    {tc.name}
                   </option>
                 ))}
               </NativeSelect>
@@ -211,7 +213,7 @@ export function StudentFormDialog({
               <option value=''>—</option>
               {RECEIVED_METHODS.map((m) => (
                 <option key={m} value={m}>
-                  {PAYMENT_METHOD_LABEL[m]}
+                  {t(PAYMENT_METHOD_LABEL[m])}
                 </option>
               ))}
             </NativeSelect>
@@ -223,7 +225,7 @@ export function StudentFormDialog({
             <NativeSelect id='st-billing' value={v.billing_mode} onChange={(e) => set('billing_mode', e.target.value as BillingMode)}>
               {Object.entries(BILLING_MODE_LABEL).map(([k, label]) => (
                 <option key={k} value={k}>
-                  {label}
+                  {t(label)}
                 </option>
               ))}
             </NativeSelect>
@@ -248,7 +250,7 @@ export function StudentFormDialog({
           <fieldset className='space-y-3 rounded-xl border p-3'>
             <label className='flex items-center gap-2 text-sm font-medium'>
               <input type='checkbox' checked={withSchedule} onChange={(e) => setWithSchedule(e.target.checked)} />
-              {slot ? 'Crear también su clase' : 'Programar sus clases fijas ahora'}
+              {slot ? t('Crear también su clase') : t('Programar sus clases fijas ahora')}
             </label>
             {withSchedule && (
               <>
@@ -259,9 +261,9 @@ export function StudentFormDialog({
                   </Field>
                   <Field label='Frecuencia' htmlFor='st-freq'>
                     <NativeSelect id='st-freq' value={freq} onChange={(e) => setFreq(e.target.value as 'once' | 'weekly' | 'biweekly')}>
-                      <option value='once'>Sólo una vez</option>
-                      <option value='weekly'>Semanal</option>
-                      <option value='biweekly'>Quincenal</option>
+                      <option value='once'>{t('Sólo una vez')}</option>
+                      <option value='weekly'>{t('Semanal')}</option>
+                      <option value='biweekly'>{t('Quincenal')}</option>
                     </NativeSelect>
                   </Field>
                   <Field label={freq === 'once' ? 'Día' : 'Empieza'} htmlFor='st-start'>
@@ -274,7 +276,7 @@ export function StudentFormDialog({
         )}
 
         <button type='button' className='text-sm text-primary underline-offset-4 hover:underline' onClick={() => setShowMore((s) => !s)}>
-          {showMore ? 'Ocultar' : 'Más datos'} (objetivos, notas, responsable de pago)
+          {showMore ? t('Ocultar') : t('Más datos')} {t('(objetivos, notas, responsable de pago)')}
         </button>
         {showMore && (
           <div className='space-y-3'>
@@ -297,7 +299,7 @@ export function StudentFormDialog({
 
         <div className='flex flex-col-reverse sm:flex-row gap-2'>
           <Button variant='outline' className='h-11 rounded-full sm:flex-1' onClick={() => onOpenChange(false)} disabled={pending}>
-            Cancelar
+            {t('Cancelar')}
           </Button>
           <Button
             className='h-12 rounded-full sm:flex-1 text-base'
@@ -305,7 +307,7 @@ export function StudentFormDialog({
             disabled={pending || !v.first_name.trim() || (withSchedule && freq !== 'once' && weekdays.length === 0)}
           >
             {pending && <Loader2 className='animate-spin' aria-hidden />}
-            {isEdit ? 'Guardar cambios' : 'Crear alumno'}
+            {isEdit ? t('Guardar cambios') : t('Crear alumno')}
           </Button>
         </div>
       </div>

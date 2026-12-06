@@ -9,6 +9,7 @@ import { RECEIVED_METHODS, PAYMENT_METHOD_LABEL, type PaymentMethod } from '@/li
 import { formatCents } from '@/lib/admin/money'
 import { todayIso } from '@/lib/admin/dates'
 import { useAdminData } from './admin-data'
+import { useI18n } from './i18n'
 import { WhatsAppDialog } from './whatsapp-dialog'
 import { Field, MoneyInput, NativeSelect, newIdempotencyKey, Notice, Sheet } from './ui'
 import { useServerAction } from './use-server-action'
@@ -33,6 +34,7 @@ export function PaymentDialog({
   timezone: string
   suggestedCents?: number
 }) {
+  const { t } = useI18n()
   const initialMethod =
     student.preferred_payment_method && (RECEIVED_METHODS as readonly string[]).includes(student.preferred_payment_method)
       ? student.preferred_payment_method
@@ -71,7 +73,7 @@ export function PaymentDialog({
           notes: notes || null,
           idempotencyKey: keyRef.current,
         }),
-      { success: `Pago de ${formatCents(amount)} registrado.` },
+      { success: t('Pago de {amount} registrado.', { amount: formatCents(amount) }) },
     )
     if (!r?.ok) return
     if (student.phone || student.email) setDone(amount)
@@ -89,7 +91,7 @@ export function PaymentDialog({
         templates={data.templates}
         vars={{ nombre: student.first_name, importe: formatCents(done), saldo: formatCents(Math.max(0, after)) }}
         defaultTemplate='payment_received'
-        intro={`Pago de ${formatCents(done)} registrado. ¿Le mandas la confirmación?`}
+        intro={t('Pago de {amount} registrado. ¿Le mandas la confirmación?', { amount: formatCents(done) })}
       />
     )
   }
@@ -98,13 +100,13 @@ export function PaymentDialog({
     <Sheet
       open={open}
       onOpenChange={(o) => !pending && onOpenChange(o)}
-      title={`Registrar pago · ${student.first_name}`}
+      title={t('Registrar pago · {name}', { name: student.first_name })}
       description={
         student.balance_cents > 0
-          ? `Pendiente: ${formatCents(student.balance_cents)}`
+          ? t('Pendiente: {amount}', { amount: formatCents(student.balance_cents) })
           : student.balance_cents < 0
-            ? `Saldo a favor: ${formatCents(-student.balance_cents)}`
-            : 'Al día'
+            ? t('Saldo a favor: {amount}', { amount: formatCents(-student.balance_cents) })
+            : t('Al día')
       }
     >
       <div className='space-y-4'>
@@ -116,7 +118,7 @@ export function PaymentDialog({
             <NativeSelect id='pay-method' value={method} onChange={(e) => setMethod(e.target.value)}>
               {RECEIVED_METHODS.map((m) => (
                 <option key={m} value={m}>
-                  {PAYMENT_METHOD_LABEL[m]}
+                  {t(PAYMENT_METHOD_LABEL[m])}
                 </option>
               ))}
             </NativeSelect>
@@ -131,20 +133,20 @@ export function PaymentDialog({
         {amount !== null && amount > 0 && (
           <Notice tone={after > 0 ? 'warning' : 'info'}>
             {after > 0
-              ? `Quedará pendiente ${formatCents(after)} (pago parcial).`
+              ? t('Quedará pendiente {amount} (pago parcial).', { amount: formatCents(after) })
               : after < 0
-                ? `Quedarán ${formatCents(-after)} a favor para próximas clases.`
-                : 'Quedará al día.'}{' '}
-            Se aplica primero a las deudas más antiguas.
+                ? t('Quedarán {amount} a favor para próximas clases.', { amount: formatCents(-after) })
+                : t('Quedará al día.')}{' '}
+            {t('Se aplica primero a las deudas más antiguas.')}
           </Notice>
         )}
         <div className='flex flex-col-reverse sm:flex-row gap-2'>
           <Button variant='outline' className='h-11 rounded-full sm:flex-1' onClick={() => onOpenChange(false)} disabled={pending}>
-            Cancelar
+            {t('Cancelar')}
           </Button>
           <Button className='h-12 rounded-full sm:flex-1 text-base' onClick={submit} disabled={pending || !amount || amount <= 0}>
             {pending && <Loader2 className='animate-spin' aria-hidden />}
-            Guardar pago
+            {t('Guardar pago')}
           </Button>
         </div>
       </div>

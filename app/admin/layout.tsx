@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Toaster } from 'sonner'
+import { I18nProvider } from '@/components/admin/i18n'
+import { getLang } from '@/lib/i18n/server'
 import './admin.css'
 
 export const metadata: Metadata = {
@@ -16,11 +18,14 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 }
 
-export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminRootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getLang()
   return (
-    <div className='admin-root min-h-screen'>
-      {children}
-      <Toaster position='top-center' richColors closeButton />
-    </div>
+    <I18nProvider lang={lang}>
+      <div className='admin-root min-h-screen' lang={lang}>
+        {children}
+        <Toaster position='top-center' richColors closeButton />
+      </div>
+    </I18nProvider>
   )
 }

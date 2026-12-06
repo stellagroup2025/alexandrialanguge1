@@ -2,6 +2,7 @@
 
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { useI18n } from './i18n'
 
 const START_EVENT = 'admin:navigation-start'
 
@@ -21,6 +22,7 @@ export function NavigationProgress() {
   const pathname = usePathname()
   const search = useSearchParams().toString()
   const [phase, setPhase] = useState<Phase>('idle')
+  const { t } = useI18n()
 
   // Llegó la página nueva: completa la barra y la oculta.
   useEffect(() => {
@@ -62,7 +64,7 @@ export function NavigationProgress() {
 
   if (phase === 'idle') return null
   return (
-    <div role='progressbar' aria-label='Cargando' className='pointer-events-none fixed inset-x-0 top-0 z-[100] h-1'>
+    <div role='progressbar' aria-label={t('Cargando')} className='pointer-events-none fixed inset-x-0 top-0 z-[100] h-1'>
       <div
         className='h-full bg-primary shadow-[0_0_8px] shadow-primary/60'
         style={

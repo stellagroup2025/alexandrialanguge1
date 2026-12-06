@@ -4,6 +4,7 @@
  */
 import { formatCents } from './money'
 import { daysBetween, zonedParts } from './dates'
+import { interpolate, type T } from '@/lib/i18n/core'
 
 export type OpenCharge = { description: string; due_date: string; open_cents: number }
 
@@ -16,10 +17,10 @@ export function debtDetail(charges: OpenCharge[], max = 10): string {
 }
 
 /** «Sin reclamar», «Reclamado hoy», «Reclamado ayer» o «Reclamado hace N días». */
-export function reminderAge(lastIso: string | null | undefined, today: string, tz: string): string {
-  if (!lastIso) return 'Sin reclamar'
+export function reminderAge(lastIso: string | null | undefined, today: string, tz: string, t: T = (s, v) => interpolate(s, v)): string {
+  if (!lastIso) return t('Sin reclamar')
   const days = daysBetween(zonedParts(lastIso, tz).date, today)
-  if (days <= 0) return 'Reclamado hoy'
-  if (days === 1) return 'Reclamado ayer'
-  return `Reclamado hace ${days} días`
+  if (days <= 0) return t('Reclamado hoy')
+  if (days === 1) return t('Reclamado ayer')
+  return t('Reclamado hace {n} días', { n: days })
 }

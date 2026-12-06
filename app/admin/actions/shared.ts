@@ -1,6 +1,8 @@
 import 'server-only'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { getLang } from '@/lib/i18n/server'
+import { translate } from '@/lib/i18n/core'
 import { getActionContext, type AdminContext } from '@/lib/admin/context'
 import { dbErrorMessage, redactForLog } from '@/lib/admin/errors'
 
@@ -13,6 +15,20 @@ export type ActionResult<T extends object = object> = ({ ok: true } & T) | { ok:
 type Failure = { ok: false; error: string; code?: string }
 
 export async function runAction<S extends z.ZodTypeAny, R extends { ok: true } | Failure>(
+  schema: S,
+  input: unknown,
+  fn: (ctx: AdminContext, data: z.infer<S>) => Promise<R>,
+): Promise<R | Failure> {
+  const r = await runActionInner(schema, input, fn)
+  // Errores en el idioma del panel (clave: el texto en español).
+  if (!r.ok && r.error) {
+    const lang = await getLang()
+    if (lang !== 'es') return { ...r, error: translate(lang, r.error) }
+  }
+  return r
+}
+
+async function runActionInner<S extends z.ZodTypeAny, R extends { ok: true } | Failure>(
   schema: S,
   input: unknown,
   fn: (ctx: AdminContext, data: z.infer<S>) => Promise<R>,
