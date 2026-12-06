@@ -22,7 +22,7 @@ import {
 import { lessonPaymentState, lessonStatusState } from '@/lib/admin/lesson-logic'
 import { formatCents } from '@/lib/admin/money'
 import { studentName } from '@/lib/admin/labels'
-import { studentBlockClass } from './student-color'
+import { studentCalendarClass } from './student-color'
 import type { LessonView } from '@/lib/admin/queries'
 import { interpolate, type T } from '@/lib/i18n/core'
 import { useAdminData } from './admin-data'
@@ -89,7 +89,7 @@ function StateDot({ state }: { state: BlockState }) {
  */
 function itemClass(l: CalItem, state: BlockState) {
   if (state === 'cancelled') return 'bg-zinc-100 border-zinc-200 text-zinc-500 line-through'
-  const base = l.members ? 'bg-slate-200 border-slate-300 text-slate-900' : studentBlockClass(l.student)
+  const base = l.members ? 'bg-slate-200 border-slate-300 border-l-4 border-l-slate-500 text-slate-900' : studentCalendarClass(l.student)
   return cn(base, state === 'unfinished' && 'outline-dashed outline-2 outline-offset-1 outline-amber-500')
 }
 
