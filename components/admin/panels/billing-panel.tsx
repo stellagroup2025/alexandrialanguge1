@@ -6,7 +6,9 @@ import { formatCents } from '@/lib/admin/money'
 import { addDays, formatDateNumeric, formatDateTime, localRangeUtc, startOfMonth, todayIso } from '@/lib/admin/dates'
 import { resolvePeriod } from '@/lib/admin/periods'
 import { panelHref, studentHref } from '@/lib/admin/panel-href'
-import { DebtActions, GenerateMonthlyButton } from '@/components/admin/billing-widgets'
+import { DebtActions, DunningButton, GenerateMonthlyButton, type Debtor } from '@/components/admin/billing-widgets'
+import { loadDunning } from '@/lib/admin/queries'
+import { reminderAge } from '@/lib/admin/dunning'
 import { PanelSheet } from '@/components/admin/panel-sheet'
 import { VoidButton } from '@/components/admin/void-button'
 import { EmptyState, Kpi, Section } from '@/components/admin/ui'
@@ -66,6 +68,18 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
     ? await ctx.supabase.from('students').select('id, first_name, last_name, phone, email, preferred_payment_method').in('id', debtorIds)
     : { data: [] as { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_payment_method: PaymentMethod | null }[] }
   const studentById = new Map((debtorStudents ?? []).map((x) => [x.id, x]))
+  const dunning = await loadDunning(ctx, debtorIds)
+  const debtorList: Debtor[] = debtors.flatMap((d) => {
+    const st = studentById.get(d.student_id as string)
+    if (!st) return []
+    const info = dunning.get(st.id)
+    return [{
+      student: { id: st.id, first_name: st.first_name, last_name: st.last_name, phone: st.phone, email: st.email },
+      balanceCents: d.balance_cents ?? 0,
+      detalle: info?.detalle ?? '',
+      reminded: reminderAge(info?.lastReminderAt, today, tz),
+    }]
+  })
   const totalPending = debtors.reduce((a, d) => a + (d.open_cents ?? 0), 0)
   const totalOverdue = debtors.reduce((a, d) => a + (d.overdue_cents ?? 0), 0)
   const hours = Math.round(((s.minutes_taught ?? 0) / 60) * 10) / 10
@@ -120,7 +134,7 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
 
       {(monthlyStudents.count ?? 0) > 0 && <GenerateMonthlyButton month={startOfMonth(today)} missing={missingMonthly} />}
 
-      <Section title='Quién te debe' className='mt-2'>
+      <Section title='Quién te debe' className='mt-2' actions={<DunningButton debtors={debtorList} />}>
         {debtors.length === 0 ? (
           <EmptyState>Nadie tiene pagos pendientes.</EmptyState>
         ) : (
@@ -128,6 +142,8 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
             {debtors.map((d) => {
               const st = studentById.get(d.student_id as string)
               if (!st) return null
+              const info = dunning.get(st.id)
+              const reminded = reminderAge(info?.lastReminderAt, today, tz)
               return (
                 <li key={d.student_id} className='flex items-center justify-between gap-2 px-4 py-2.5'>
                   <Link href={studentHref(sp, st.id)} scroll={false} className='min-w-0 hover:underline'>
@@ -136,8 +152,12 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
                       {formatCents(d.balance_cents)}
                       {(d.overdue_cents ?? 0) > 0 && <span className='text-red-700'> · {formatCents(d.overdue_cents)} vencido</span>}
                     </p>
+                    <p className={cn('text-xs', info?.lastReminderAt ? 'text-muted-foreground' : 'text-amber-700')}>
+                      {reminded}
+                      {!st.phone && !st.email && ' · sin teléfono ni email'}
+                    </p>
                   </Link>
-                  <DebtActions student={{ ...st, balance_cents: d.balance_cents ?? 0 }} />
+                  <DebtActions student={{ ...st, balance_cents: d.balance_cents ?? 0 }} detalle={info?.detalle} />
                 </li>
               )
             })}

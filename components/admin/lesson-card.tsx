@@ -38,7 +38,7 @@ import {
 import { CONFIRMATION_LABEL, studentName } from '@/lib/admin/labels'
 import { lessonPaymentState, lessonStatusState, type Tone } from '@/lib/admin/lesson-logic'
 import { formatCents } from '@/lib/admin/money'
-import { formatDayLong, formatTime, zonedParts } from '@/lib/admin/dates'
+import { formatDateNumeric, formatDayLong, formatTime, zonedParts } from '@/lib/admin/dates'
 import type { LessonView } from '@/lib/admin/queries'
 import { attendanceLabel, type Attendance } from '@/lib/integrations/attendance'
 import { useAdminData } from './admin-data'
@@ -92,6 +92,11 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
     duracion: String(lesson.duration_min),
     importe: formatCents(lesson.price_cents),
     saldo: formatCents(Math.max(0, s.balance_cents)),
+    // Si sólo debe esta clase, el detalle es ella (en la ficha y en Cobros sale todo).
+    detalle:
+      owes && s.balance_cents === lesson.charge!.open_cents
+        ? `· Clase ${formatDateNumeric(parts.date)} ${parts.time}: ${formatCents(lesson.charge!.open_cents)}`
+        : undefined,
     enlace: meetingUrl ?? '',
     sesiones: String(s.package_remaining),
   }

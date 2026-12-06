@@ -11,8 +11,8 @@ recuperación), `middleware.ts` (refresco de sesión).
 - `lib/admin/whatsapp.ts`: normaliza el teléfono a E.164, rellena la plantilla y construye
   `https://wa.me/<número>?text=<texto codificado>`.
 - Plantillas editables en Ajustes. Variables: `{nombre}`, `{fecha}`, `{hora}`, `{duracion}`, `{importe}`,
-  `{saldo}`, `{enlace}`, `{sesiones}`, `{clases}`. Las variables sin valor
-  se eliminan del texto.
+  `{saldo}`, `{detalle}` (líneas con lo pendiente), `{enlace}`, `{sesiones}`, `{clases}`. Las variables
+  sin valor se eliminan del texto; una línea que sólo tenía una variable vacía desaparece.
 - Al abrir WhatsApp se guarda un registro con estado **abierto**. Sólo pasa a **enviado** si la
   profesora lo marca. El panel no puede saber si el mensaje se envió.
 - No se usa ninguna automatización no oficial de WhatsApp Web.
@@ -26,8 +26,9 @@ cuenta de Meta Business verificada, plantillas aprobadas y tiene coste por conve
 El botón «Mensaje» (en la clase y en el alumno) tiene dos pestañas: WhatsApp y Email. Email usa
 las mismas plantillas, con el nombre de la plantilla como asunto, y abre **Gmail** en el navegador
 (`mail.google.com/mail/?view=cm…`) o la app de correo del dispositivo (`mailto:`) con el mensaje
-escrito. Lo envía la profesora desde su propio correo: el panel no envía correos, no guarda copia y
-no puede saber si se envió (`lib/admin/email.ts`). Enviar correos automáticos requeriría permisos
+escrito. Lo envía la profesora desde su propio correo: el panel no envía correos y no puede saber si
+se envió (`lib/admin/email.ts`). Como con WhatsApp, queda en el historial como **abierto** (canal
+`email_link`). Enviar correos automáticos requeriría permisos
 especiales de Google o un servicio de correo (contratarlo requiere autorización).
 
 ## Google Calendar: importar alumnos y clases (activa)
@@ -157,6 +158,15 @@ node scripts/zoom-evento-simulado.mjs sale  80000000001 2026-12-05T19:24:00Z
 
 Necesita en `.env.local` valores **de prueba** de `ZOOM_*`, `VIDEO_TOKEN_KEY` y la
 `SUPABASE_SERVICE_ROLE_KEY` del Supabase local (`supabase status`).
+
+## Recobro de pagos pendientes (activa)
+
+En Cobros → «Quién te debe», cada alumno muestra cuánto debe y cuándo se le reclamó por última vez
+(«Sin reclamar», «Reclamado hace 3 días»: último mensaje con la plantilla «Pago pendiente», por
+WhatsApp o email). «Reclamar a todos» recorre uno a uno a quienes tienen teléfono o email, con el
+mensaje ya escrito y el detalle de lo pendiente (`{detalle}`, `loadDunning` en
+`lib/admin/queries.ts`); la profesora lo abre en WhatsApp o Gmail y lo envía ella. Al finalizar una
+clase cobrada en el momento o registrar un pago se ofrece la «Confirmación de cobro».
 
 ## Bizum y transferencias (manual)
 

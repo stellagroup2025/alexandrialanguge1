@@ -3,6 +3,7 @@ import type { AdminContext } from './context'
 import type { Role, TeacherOption } from './roles'
 import type { BillingMode, ConfirmationStatus, LessonStatus, PaymentMethod } from './labels'
 import { addDays, todayIso } from './dates'
+import { debtDetail, type OpenCharge } from './dunning'
 import { lessonAttendance, ATTENDANCE_MARGIN_MIN, type Attendance } from '@/lib/integrations/attendance'
 import type { VideoProvider } from '@/lib/integrations/config'
 
@@ -296,4 +297,47 @@ export async function loadAdminData(ctx: AdminContext) {
       meetingUrl: ctx.settings.default_meeting_url,
     },
   }
+}
+
+export type DunningInfo = { detalle: string; lastReminderAt: string | null }
+
+/** Para el recobro: detalle de lo pendiente y último recordatorio de pago de cada alumno. */
+export async function loadDunning(ctx: AdminContext, studentIds: string[]): Promise<Map<string, DunningInfo>> {
+  const out = new Map<string, DunningInfo>()
+  if (studentIds.length === 0) return out
+  const [open, logs] = await Promise.all([
+    ctx.supabase
+      .from('charge_balances')
+      .select('charge_id, student_id, open_cents, due_date')
+      .eq('workspace_id', ctx.workspaceId)
+      .in('student_id', studentIds)
+      .is('voided_at', null)
+      .gt('open_cents', 0),
+    ctx.supabase
+      .from('message_logs')
+      .select('student_id, created_at')
+      .eq('workspace_id', ctx.workspaceId)
+      .eq('template_key', 'payment_pending')
+      .in('student_id', studentIds)
+      .order('created_at', { ascending: false })
+      .limit(1000),
+  ])
+  if (open.error) throw open.error
+  if (logs.error) throw logs.error
+  const chargeIds = (open.data ?? []).map((c) => c.charge_id as string)
+  const { data: desc, error } = chargeIds.length
+    ? await ctx.supabase.from('charges').select('id, description').in('id', chargeIds)
+    : { data: [] as { id: string; description: string }[], error: null }
+  if (error) throw error
+  const descBy = new Map((desc ?? []).map((c) => [c.id, c.description]))
+  const byStudent = new Map<string, OpenCharge[]>()
+  for (const c of open.data ?? []) {
+    const list = byStudent.get(c.student_id as string) ?? []
+    list.push({ description: descBy.get(c.charge_id as string) ?? 'Pendiente', due_date: c.due_date ?? '', open_cents: c.open_cents ?? 0 })
+    byStudent.set(c.student_id as string, list)
+  }
+  const last = new Map<string, string>()
+  for (const l of logs.data ?? []) if (l.student_id && !last.has(l.student_id)) last.set(l.student_id, l.created_at)
+  for (const id of studentIds) out.set(id, { detalle: debtDetail(byStudent.get(id) ?? []), lastReminderAt: last.get(id) ?? null })
+  return out
 }

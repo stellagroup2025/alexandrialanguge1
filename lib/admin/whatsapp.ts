@@ -19,7 +19,7 @@ export function whatsappLink(phoneE164: string, text: string) {
 }
 
 export type TemplateVars = Partial<
-  Record<'nombre' | 'fecha' | 'hora' | 'duracion' | 'importe' | 'saldo' | 'enlace' | 'sesiones' | 'clases', string>
+  Record<'nombre' | 'fecha' | 'hora' | 'duracion' | 'importe' | 'saldo' | 'detalle' | 'enlace' | 'sesiones' | 'clases', string>
 >
 
 export const TEMPLATE_VARIABLES: { key: keyof TemplateVars; label: string }[] = [
@@ -29,16 +29,32 @@ export const TEMPLATE_VARIABLES: { key: keyof TemplateVars; label: string }[] = 
   { key: 'duracion', label: 'Duración' },
   { key: 'importe', label: 'Importe' },
   { key: 'saldo', label: 'Saldo pendiente' },
+  { key: 'detalle', label: 'Detalle de lo pendiente' },
   { key: 'enlace', label: 'Enlace de videollamada' },
   { key: 'sesiones', label: 'Sesiones restantes' },
   { key: 'clases', label: 'Clases del mes' },
 ]
 
-/** Sustituye {variable}. Las variables sin valor se eliminan y se limpian espacios. */
+/**
+ * Sustituye {variable}. Las variables sin valor se eliminan y se limpian espacios.
+ * Una línea que sólo tenía una variable vacía (p. ej. {detalle}) desaparece, y si
+ * la anterior acababa en «:», pasa a acabar en «.».
+ */
 export function renderTemplate(body: string, vars: TemplateVars) {
-  return body
-    .replace(/\{(\w+)\}/g, (_, key: string) => (vars as Record<string, string | undefined>)[key] ?? '')
+  const value = (key: string) => (vars as Record<string, string | undefined>)[key] ?? ''
+  const out: string[] = []
+  for (const line of body.split('\n')) {
+    const only = /^\s*\{(\w+)\}\s*$/.exec(line)
+    if (only && !value(only[1]).trim()) {
+      if (out.length) out[out.length - 1] = out[out.length - 1].replace(/:\s*$/, '.')
+      continue
+    }
+    out.push(line.replace(/\{(\w+)\}/g, (_, key: string) => value(key)))
+  }
+  return out
+    .join('\n')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/ {2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
