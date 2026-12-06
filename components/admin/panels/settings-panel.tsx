@@ -1,0 +1,74 @@
+import Link from 'next/link'
+import { KeyRound, LogOut } from 'lucide-react'
+import type { AdminContext } from '@/lib/admin/context'
+import { todayIso } from '@/lib/admin/dates'
+import { signOutAction } from '@/app/admin/actions/settings'
+import { GeneralSettingsForm, PackagesEditor, TemplateEditor, TemplateVariablesHelp, TimeOffEditor } from '@/components/admin/settings-forms'
+import { PanelSheet } from '@/components/admin/panel-sheet'
+import { Section } from '@/components/admin/ui'
+import { Button } from '@/components/ui/button'
+import { VideoSettings } from '@/components/admin/video-settings'
+import { MfaSettings } from '@/components/admin/mfa-settings'
+import { mfaMode } from '@/lib/admin/mfa'
+import { loadVideoStatus } from '@/lib/integrations/service'
+
+export async function SettingsPanel({ ctx, flash }: { ctx: AdminContext; flash: { video?: string; msg?: string } }) {
+  const [templates, packages, timeOff, video, factors] = await Promise.all([
+    ctx.supabase.from('message_templates').select('key, name, body').eq('workspace_id', ctx.workspaceId).order('name'),
+    ctx.supabase.from('packages').select('id, name, sessions, price_cents, valid_days, active').eq('workspace_id', ctx.workspaceId).order('sessions'),
+    ctx.supabase.from('time_off').select('id, starts_on, ends_on, reason').eq('workspace_id', ctx.workspaceId).gte('ends_on', todayIso(ctx.timezone)).order('starts_on'),
+    loadVideoStatus(ctx),
+    ctx.supabase.auth.mfa.listFactors(),
+  ])
+  const factorId = factors.data?.totp[0]?.id ?? null
+
+  return (
+    <PanelSheet title='Ajustes' description={`Zona horaria: ${ctx.timezone}`}>
+      <Section title='Preferencias' className='mt-0'>
+        <GeneralSettingsForm initial={ctx.settings} />
+      </Section>
+      <Section title='Videollamadas' className='mt-2'>
+        <VideoSettings
+          statuses={video}
+          autoProvider={ctx.settings.auto_meeting_provider}
+          timezone={ctx.timezone}
+          flash={flash}
+        />
+      </Section>
+      <Section title='Vacaciones y días no laborables' className='mt-2'>
+        <TimeOffEditor items={timeOff.data ?? []} />
+      </Section>
+      <Section title='Bonos' className='mt-2'>
+        <PackagesEditor packages={packages.data ?? []} />
+      </Section>
+      <Section title='Plantillas de WhatsApp' className='mt-2'>
+        <div className='space-y-2'>
+          <TemplateVariablesHelp />
+          {(templates.data ?? []).map((t) => (
+            <TemplateEditor key={t.key} template={t} />
+          ))}
+        </div>
+      </Section>
+      <Section title='Cuenta' className='mt-2'>
+        <div className='rounded-xl border bg-white p-4 space-y-3 text-sm'>
+          <p>
+            Sesión iniciada como <span className='font-medium'>{ctx.email}</span>
+          </p>
+          <MfaSettings factorId={factorId} mode={mfaMode()} />
+          <div className='flex flex-wrap gap-2'>
+            <Button asChild variant='outline' className='h-10 rounded-full'>
+              <Link href='/admin/restablecer'>
+                <KeyRound aria-hidden /> Cambiar contraseña
+              </Link>
+            </Button>
+            <form action={signOutAction}>
+              <Button type='submit' variant='outline' className='h-10 rounded-full'>
+                <LogOut aria-hidden /> Cerrar sesión
+              </Button>
+            </form>
+          </div>
+        </div>
+      </Section>
+    </PanelSheet>
+  )
+}

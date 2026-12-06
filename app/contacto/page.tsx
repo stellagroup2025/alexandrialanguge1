@@ -28,6 +28,7 @@ import {
 import Link from 'next/link'
 import Header from '@/components/header'
 import { FaWhatsapp } from 'react-icons/fa'
+import { submitContactAction } from './actions'
 
 export default function ContactoPage() {
   const [formData, setFormData] = useState({
@@ -37,6 +38,8 @@ export default function ContactoPage() {
     mensaje: ''
   })
   const [isSubmitted, setIsSubmitted] = useState(false)
+  const [isSending, setIsSending] = useState(false)
+  const [startedAt] = useState(() => Date.now())
   const [errors, setErrors] = useState<Record<string, string>>({})
 
   const handleInputChange = (
@@ -81,12 +84,24 @@ export default function ContactoPage() {
     return Object.keys(newErrors).length === 0
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
 
-    if (validateForm()) {
-      // Simulate form submission
-      console.log('Form submitted:', formData)
+    if (validateForm() && !isSending) {
+      // Se guarda en el panel de administración (tabla leads).
+      setIsSending(true)
+      const empresa = (e.currentTarget.elements.namedItem('empresa') as HTMLInputElement | null)?.value ?? ''
+      let result: Awaited<ReturnType<typeof submitContactAction>>
+      try {
+        result = await submitContactAction({ ...formData, empresa, startedAt })
+      } catch {
+        result = { ok: false, error: 'No se ha podido enviar el mensaje. Revisa tu conexión e inténtalo de nuevo.' }
+      }
+      setIsSending(false)
+      if (!result.ok) {
+        setErrors({ [result.field ?? 'general']: result.error })
+        return
+      }
       setIsSubmitted(true)
 
       // Reset form after 3 seconds
@@ -181,6 +196,11 @@ export default function ContactoPage() {
                 <CardContent className='p-8'>
                   {!isSubmitted ? (
                     <form onSubmit={handleSubmit} className='space-y-6'>
+                      {/* Campo trampa para bots: invisible para las personas. */}
+                      <div aria-hidden='true' className='absolute -left-[9999px] h-0 w-0 overflow-hidden'>
+                        <label htmlFor='empresa'>Empresa</label>
+                        <input id='empresa' name='empresa' type='text' tabIndex={-1} autoComplete='off' />
+                      </div>
                       <div>
                         <Label
                           htmlFor='nombre'
@@ -291,11 +311,31 @@ export default function ContactoPage() {
                       <Button
                         type='submit'
                         size='lg'
+                        disabled={isSending}
+                        aria-describedby='aviso-privacidad'
                         className='w-full bg-pastel-red hover:bg-pastel-red-dark text-white py-3 rounded-full transition-all duration-300 transform hover:scale-105'
                       >
                         <Send className='w-5 h-5 mr-2' />
                         Enviar mensaje
                       </Button>
+                      {errors.general && (
+                        <p className='text-red-500 text-sm mt-1' role='alert'>
+                          {errors.general}
+                        </p>
+                      )}
+                      <p id='aviso-privacidad' className='text-xs text-charcoal leading-relaxed'>
+                        <strong className='font-semibold'>Protección de datos.</strong> Responsable:
+                        Alexandria Language. Usaremos tus datos solo para responder a tu mensaje, con tu
+                        consentimiento al enviarlo, y no los cederemos a terceros salvo obligación legal.
+                        Puedes acceder a ellos, corregirlos o pedir que los borremos escribiendo a{' '}
+                        <a
+                          href='mailto:contacto@alexandrialanguage.com'
+                          className='underline underline-offset-2 hover:text-pastel-red'
+                        >
+                          contacto@alexandrialanguage.com
+                        </a>
+                        .
+                      </p>
                     </form>
                   ) : (
                     <div className='text-center py-8'>

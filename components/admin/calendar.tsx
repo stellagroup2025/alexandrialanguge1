@@ -1,0 +1,629 @@
+'use client'
+
+import Link from 'next/link'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Plus, User } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import {
+  WEEKDAYS,
+  addDays,
+  addMonths,
+  formatDayLong,
+  formatDayShort,
+  formatMonthYear,
+  formatTime,
+  startOfMonth,
+  startOfWeek,
+  zonedParts,
+} from '@/lib/admin/dates'
+import { lessonPaymentState, lessonStatusState } from '@/lib/admin/lesson-logic'
+import { formatCents } from '@/lib/admin/money'
+import { studentName } from '@/lib/admin/labels'
+import type { LessonView } from '@/lib/admin/queries'
+import { useAdminData } from './admin-data'
+import { LessonCard } from './lesson-card'
+import { LessonFormDialog } from './lesson-form-dialog'
+import { usePanelLinks } from './panel-sheet'
+import { StudentFormDialog } from './student-form-dialog'
+import { Sheet } from './ui'
+
+export type CalendarView = 'auto' | 'dia' | 'semana' | 'mes'
+type TimeOff = { starts_on: string; ends_on: string; reason: string }
+
+const PX_PER_MIN = 0.9 // 54 px por hora
+const SLOT_MIN = 30
+
+/** Aspecto de cada clase en el calendario: color + texto (nunca sólo color). */
+function blockLook(l: LessonView) {
+  if (l.status === 'cancelled') return { cls: 'bg-zinc-50 border-zinc-200 text-zinc-500 line-through', label: 'Cancelada' }
+  if (l.status === 'no_show') return { cls: 'bg-red-50 border-red-300 text-red-900', label: 'No asistió' }
+  if (l.status === 'completed') {
+    const pay = lessonPaymentState({ status: l.status, billing: l.billing, billingMode: l.student.billing_mode, charge: l.charge })
+    if (pay.tone === 'warning')
+      return { cls: 'bg-amber-50 border-amber-300 text-amber-950', label: `${pay.label}${l.charge ? ` ${formatCents(l.charge.open_cents)}` : ''}` }
+    return { cls: 'bg-emerald-50 border-emerald-300 text-emerald-950', label: `✓ ${pay.label}` }
+  }
+  const st = lessonStatusState(l.status, l.starts_at)
+  if (st.label === 'Sin finalizar') return { cls: 'bg-amber-50 border-amber-400 border-dashed text-amber-950', label: 'Sin finalizar' }
+  return { cls: 'bg-white border-primary/40 text-foreground', label: l.confirmation_status === 'confirmed' ? 'Confirmada' : formatCents(l.price_cents) }
+}
+
+function minutesOf(iso: string, tz: string) {
+  const [h, m] = zonedParts(iso, tz).time.split(':').map(Number)
+  return h * 60 + m
+}
+
+type Placed = { lesson: LessonView; start: number; end: number; lane: number; lanes: number }
+
+/** Reparte en carriles las clases que se solapan para que no se tapen. */
+function layoutDay(lessons: LessonView[], tz: string): Placed[] {
+  const items: Placed[] = lessons
+    .map((l) => {
+      const start = minutesOf(l.starts_at, tz)
+      return { lesson: l, start, end: start + l.duration_min, lane: 0, lanes: 1 }
+    })
+    .sort((a, b) => a.start - b.start)
+  const out: Placed[] = []
+  let cluster: Placed[] = []
+  let clusterEnd = -1
+  const flush = () => {
+    const laneEnds: number[] = []
+    for (const it of cluster) {
+      let lane = laneEnds.findIndex((e) => e <= it.start)
+      if (lane < 0) {
+        lane = laneEnds.length
+        laneEnds.push(it.end)
+      } else laneEnds[lane] = it.end
+      it.lane = lane
+    }
+    for (const it of cluster) it.lanes = laneEnds.length
+    out.push(...cluster)
+    cluster = []
+  }
+  for (const it of items) {
+    if (cluster.length && it.start >= clusterEnd) flush()
+    cluster.push(it)
+    clusterEnd = Math.max(clusterEnd, it.end)
+  }
+  if (cluster.length) flush()
+  return out
+}
+
+export function Calendar({
+  view,
+  day,
+  today,
+  lessons,
+  timeOff,
+}: {
+  view: CalendarView
+  day: string
+  today: string
+  lessons: LessonView[]
+  timeOff: TimeOff[]
+}) {
+  const data = useAdminData()
+  const tz = data.timezone
+  const links = usePanelLinks()
+  const [openLessonId, setOpenLessonId] = useState<string | null>(null)
+  const [slot, setSlot] = useState<{ date: string; time: string } | null>(null)
+  const [newStudentSlot, setNewStudentSlot] = useState<{ date: string; time: string } | null>(null)
+
+  const byDay = useMemo(() => {
+    const map = new Map<string, LessonView[]>()
+    for (const l of lessons) {
+      const d = zonedParts(l.starts_at, tz).date
+      map.set(d, [...(map.get(d) ?? []), l])
+    }
+    return map
+  }, [lessons, tz])
+  const offOn = (d: string) => timeOff.find((t) => d >= t.starts_on && d <= t.ends_on)
+  const openLesson = lessons.find((l) => l.id === openLessonId) ?? null
+
+  const weekStart = startOfWeek(day)
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+
+  // Horario visible: 8:00–22:00, ampliado si hay clases fuera.
+  const [startHour, endHour] = useMemo(() => {
+    let lo = 8
+    let hi = 22
+    for (const l of lessons) {
+      const s = minutesOf(l.starts_at, tz)
+      lo = Math.min(lo, Math.floor(s / 60))
+      hi = Math.max(hi, Math.ceil((s + l.duration_min) / 60))
+    }
+    return [lo, Math.min(24, hi)]
+  }, [lessons, tz])
+
+  const grid = (days: string[]) => (
+    <TimeGrid
+      days={days}
+      byDay={byDay}
+      today={today}
+      tz={tz}
+      startHour={startHour}
+      endHour={endHour}
+      offOn={offOn}
+      onOpen={setOpenLessonId}
+      onSlot={(date, time) => setSlot({ date, time })}
+    />
+  )
+
+  return (
+    <div>
+      <Toolbar view={view} day={day} today={today} onNew={() => setSlot({ date: day >= today ? day : today, time: '17:00' })} />
+
+      {view === 'mes' ? (
+        <MonthGrid day={day} today={today} byDay={byDay} offOn={offOn} />
+      ) : view === 'dia' ? (
+        <>
+          <WeekStrip days={weekDays} day={day} today={today} byDay={byDay} view='dia' />
+          {grid([day])}
+        </>
+      ) : view === 'semana' ? (
+        <>
+          <div className='hidden md:block'>{grid(weekDays)}</div>
+          <div className='md:hidden'>
+            <WeekList days={weekDays} today={today} byDay={byDay} offOn={offOn} tz={tz} onOpen={setOpenLessonId} />
+          </div>
+        </>
+      ) : (
+        <>
+          {/* Automático: semana en escritorio, día en móvil */}
+          <div className='hidden md:block'>{grid(weekDays)}</div>
+          <div className='md:hidden'>
+            <WeekStrip days={weekDays} day={day} today={today} byDay={byDay} view='auto' />
+            {grid([day])}
+          </div>
+        </>
+      )}
+
+      <p className='mt-2 text-xs text-muted-foreground'>Toca una clase para gestionarla o un hueco libre para crear una.</p>
+
+      {openLesson && (
+        <Sheet
+          open
+          onOpenChange={(o) => !o && setOpenLessonId(null)}
+          title={`${formatDayLong(zonedParts(openLesson.starts_at, tz).date)} · ${formatTime(openLesson.starts_at, tz)}`}
+        >
+          <LessonCard lesson={openLesson} />
+          <Button asChild variant='ghost' className='h-11 rounded-full w-full'>
+            <Link href={links.student(openLesson.student.id)} scroll={false} onClick={() => setOpenLessonId(null)}>
+              <User aria-hidden /> Ver todo sobre {openLesson.student.first_name}
+            </Link>
+          </Button>
+        </Sheet>
+      )}
+
+      {slot && (
+        <LessonFormDialog
+          open
+          onOpenChange={(o) => !o && setSlot(null)}
+          mode='create'
+          students={data.students}
+          timezone={tz}
+          defaultDate={slot.date}
+          defaultTime={slot.time}
+          defaults={data.defaults}
+          onNewStudent={(date, time) => {
+            setSlot(null)
+            setNewStudentSlot({ date, time })
+          }}
+        />
+      )}
+      {newStudentSlot && (
+        <StudentFormDialog
+          open
+          onOpenChange={(o) => !o && setNewStudentSlot(null)}
+          timezone={tz}
+          defaults={data.defaults}
+          slot={newStudentSlot}
+          stayAfterCreate
+        />
+      )}
+
+      {/* Botón flotante en móvil */}
+      <button
+        type='button'
+        onClick={() => setSlot({ date: day >= today ? day : today, time: '17:00' })}
+        className='md:hidden fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center'
+        aria-label='Nueva clase'
+      >
+        <Plus className='h-6 w-6' aria-hidden />
+      </button>
+    </div>
+  )
+}
+
+function Toolbar({ view, day, today, onNew }: { view: CalendarView; day: string; today: string; onNew: () => void }) {
+  const links = usePanelLinks()
+  const weekStart = startOfWeek(day)
+  const v = view === 'auto' ? undefined : view
+  const go = (d: string) => links.calendar({ v, d: d === today ? undefined : d })
+
+  // Anterior/siguiente según la vista (en automático: semana en escritorio, día en móvil).
+  const stepDay = (n: number) => go(addDays(day, n))
+  const stepWeek = (n: number) => go(addDays(day, 7 * n))
+  const stepMonth = (n: number) => go(addMonths(startOfMonth(day), n))
+
+  const weekTitle = `${formatDayShort(weekStart)} – ${formatDayShort(addDays(weekStart, 6))}`
+  const title =
+    view === 'mes' ? formatMonthYear(day) : view === 'dia' ? formatDayLong(day) : view === 'semana' ? weekTitle : null
+
+  const arrows = (prev: string, next: string, cls?: string) => (
+    <div className={cn('flex gap-1', cls)}>
+      <Button asChild variant='outline' size='icon' className='h-10 w-10 rounded-full'>
+        <Link href={prev} scroll={false} aria-label='Anterior'>
+          <ChevronLeft aria-hidden />
+        </Link>
+      </Button>
+      <Button asChild variant='outline' size='icon' className='h-10 w-10 rounded-full'>
+        <Link href={next} scroll={false} aria-label='Siguiente'>
+          <ChevronRight aria-hidden />
+        </Link>
+      </Button>
+    </div>
+  )
+
+  const viewLink = (key: 'dia' | 'semana' | 'mes', label: string) => {
+    const active = view === key
+    const autoActive = view === 'auto' && (key === 'dia' ? 'max-md:bg-primary max-md:text-primary-foreground' : key === 'semana' ? 'md:bg-primary md:text-primary-foreground' : '')
+    return (
+      <Link
+        key={key}
+        href={links.calendar({ v: key, d: day === today ? undefined : day })}
+        scroll={false}
+        aria-current={active ? 'page' : undefined}
+        className={cn('rounded-full px-3 py-1.5 text-sm', active ? 'bg-primary text-primary-foreground' : 'hover:bg-accent', autoActive)}
+      >
+        {label}
+      </Link>
+    )
+  }
+
+  return (
+    <div className='mb-3 flex flex-wrap items-center gap-2'>
+      {view === 'auto' ? (
+        <>
+          {arrows(stepDay(-1), stepDay(1), 'md:hidden')}
+          {arrows(stepWeek(-1), stepWeek(1), 'hidden md:flex')}
+        </>
+      ) : view === 'mes' ? (
+        arrows(stepMonth(-1), stepMonth(1))
+      ) : view === 'semana' ? (
+        arrows(stepWeek(-1), stepWeek(1))
+      ) : (
+        arrows(stepDay(-1), stepDay(1))
+      )}
+      {day !== today && (
+        <Button asChild variant='outline' className='h-10 rounded-full px-4'>
+          <Link href={links.calendar({ v })} scroll={false}>
+            Hoy
+          </Link>
+        </Button>
+      )}
+      <h1 className='text-lg md:text-xl font-semibold first-letter:uppercase min-w-0'>
+        {title ?? (
+          <>
+            <span className='md:hidden first-letter:uppercase inline-block'>{formatDayLong(day)}</span>
+            <span className='hidden md:inline'>{weekTitle}</span>
+          </>
+        )}
+      </h1>
+      <div className='ml-auto flex items-center gap-2'>
+        <nav aria-label='Vista del calendario' className='flex gap-0.5 rounded-full border bg-white p-0.5'>
+          {viewLink('dia', 'Día')}
+          {viewLink('semana', 'Semana')}
+          {viewLink('mes', 'Mes')}
+        </nav>
+        <Button className='hidden md:inline-flex h-10 rounded-full' onClick={onNew}>
+          <Plus aria-hidden /> Clase
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function WeekStrip({
+  days,
+  day,
+  today,
+  byDay,
+  view,
+}: {
+  days: string[]
+  day: string
+  today: string
+  byDay: Map<string, LessonView[]>
+  view: 'dia' | 'auto'
+}) {
+  const links = usePanelLinks()
+  return (
+    <nav aria-label='Días de la semana' className='mb-2 grid grid-cols-7 gap-1'>
+      {days.map((d, i) => {
+        const n = (byDay.get(d) ?? []).filter((l) => l.status !== 'cancelled').length
+        const active = d === day
+        return (
+          <Link
+            key={d}
+            href={links.calendar({ v: view === 'auto' ? undefined : 'dia', d: d === today ? undefined : d })}
+            scroll={false}
+            aria-current={active ? 'date' : undefined}
+            aria-label={`${formatDayLong(d)}: ${n} clases`}
+            className={cn(
+              'flex flex-col items-center rounded-xl py-1.5 text-xs',
+              active ? 'bg-primary text-primary-foreground' : d === today ? 'bg-primary/10 text-primary' : 'bg-white border',
+            )}
+          >
+            <span>{WEEKDAYS[i].short}</span>
+            <span className='text-base font-semibold tabular leading-tight'>{Number(d.slice(8))}</span>
+            <span className={cn('h-1.5 flex gap-0.5', n === 0 && 'invisible')} aria-hidden>
+              {Array.from({ length: Math.min(n, 4) }, (_, k) => (
+                <span key={k} className={cn('h-1.5 w-1.5 rounded-full', active ? 'bg-primary-foreground' : 'bg-primary')} />
+              ))}
+            </span>
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
+function TimeGrid({
+  days,
+  byDay,
+  today,
+  tz,
+  startHour,
+  endHour,
+  offOn,
+  onOpen,
+  onSlot,
+}: {
+  days: string[]
+  byDay: Map<string, LessonView[]>
+  today: string
+  tz: string
+  startHour: number
+  endHour: number
+  offOn: (d: string) => TimeOff | undefined
+  onOpen: (id: string) => void
+  onSlot: (date: string, time: string) => void
+}) {
+  const hours = Array.from({ length: endHour - startHour }, (_, i) => startHour + i)
+  const height = (endHour - startHour) * 60 * PX_PER_MIN
+  const hourPx = 60 * PX_PER_MIN
+  const multi = days.length > 1
+  const rootRef = useRef<HTMLDivElement>(null)
+  const firstDay = days[0]
+
+  // Vista de un día (móvil): si la primera clase queda fuera de la pantalla, se acerca.
+  useEffect(() => {
+    if (multi) return
+    const el = rootRef.current?.querySelector<HTMLElement>('[data-first-lesson]')
+    if (el && el.getBoundingClientRect().top > window.innerHeight - 80) el.scrollIntoView({ block: 'center' })
+  }, [multi, firstDay]) // sólo al cambiar de día
+
+  // Línea de "ahora" (sólo en cliente para no desajustar la hidratación).
+  const [now, setNow] = useState<{ date: string; min: number } | null>(null)
+  useEffect(() => {
+    const tick = () => {
+      const p = zonedParts(new Date(), tz)
+      const [h, m] = p.time.split(':').map(Number)
+      setNow({ date: p.date, min: h * 60 + m })
+    }
+    tick()
+    const t = window.setInterval(tick, 60_000)
+    return () => window.clearInterval(t)
+  }, [tz])
+
+  return (
+    <div ref={rootRef} className='rounded-xl border bg-white overflow-hidden'>
+      {multi && (
+        <div className='grid border-b' style={{ gridTemplateColumns: `3rem repeat(${days.length}, minmax(0, 1fr))` }}>
+          <div />
+          {days.map((d, i) => {
+            const off = offOn(d)
+            return (
+              <div key={d} className={cn('px-1 py-2 text-center border-l', off && 'bg-sky-50')}>
+                <p className={cn('text-xs text-muted-foreground', d === today && 'text-primary font-semibold')}>{WEEKDAYS[i].short}</p>
+                <p
+                  className={cn(
+                    'mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold tabular',
+                    d === today && 'bg-primary text-primary-foreground',
+                  )}
+                >
+                  {Number(d.slice(8))}
+                </p>
+                {off && <p className='truncate text-[10px] text-sky-800'>{off.reason}</p>}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {!multi && offOn(days[0]) && (
+        <p className='border-b bg-sky-50 px-3 py-1.5 text-sm text-sky-900'>No laborable: {offOn(days[0])!.reason}</p>
+      )}
+      <div className='grid relative' style={{ gridTemplateColumns: `3rem repeat(${days.length}, minmax(0, 1fr))` }}>
+        <div className='relative' style={{ height }}>
+          {hours.map((h, i) => (
+            <span key={h} className='absolute right-1.5 -translate-y-1/2 text-[11px] text-muted-foreground tabular' style={{ top: i * hourPx }}>
+              {i === 0 ? '' : `${String(h).padStart(2, '0')}:00`}
+            </span>
+          ))}
+        </div>
+        {days.map((d) => {
+          const placed = layoutDay(byDay.get(d) ?? [], tz)
+          return (
+            <div
+              key={d}
+              className={cn('relative border-l cursor-pointer', offOn(d) && 'bg-sky-50/60', d === today && multi && 'bg-primary/[0.03]')}
+              style={{
+                height,
+                backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${hourPx - 1}px, hsl(var(--border)) ${hourPx - 1}px, hsl(var(--border)) ${hourPx}px)`,
+              }}
+              onClick={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect()
+                const min = startHour * 60 + (e.clientY - rect.top) / PX_PER_MIN
+                const rounded = Math.max(startHour * 60, Math.floor(min / SLOT_MIN) * SLOT_MIN)
+                onSlot(d, `${String(Math.floor(rounded / 60)).padStart(2, '0')}:${String(rounded % 60).padStart(2, '0')}`)
+              }}
+              role='presentation'
+            >
+              {now && now.date === d && now.min >= startHour * 60 && now.min <= endHour * 60 && (
+                <div className='pointer-events-none absolute inset-x-0 z-20 border-t-2 border-red-500' style={{ top: (now.min - startHour * 60) * PX_PER_MIN }} aria-hidden>
+                  <span className='absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-red-500' />
+                </div>
+              )}
+              {placed.map(({ lesson: l, start, lane, lanes }, idx) => {
+                const look = blockLook(l)
+                const h = Math.max(26, l.duration_min * PX_PER_MIN - 2)
+                const time = formatTime(l.starts_at, tz)
+                return (
+                  <button
+                    key={l.id}
+                    type='button'
+                    data-first-lesson={idx === 0 ? '' : undefined}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onOpen(l.id)
+                    }}
+                    aria-label={`${studentName(l.student)}, ${time}, ${look.label}`}
+                    className={cn(
+                      'absolute z-10 overflow-hidden rounded-lg border px-1.5 py-1 text-left text-xs shadow-sm hover:ring-2 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-primary',
+                      look.cls,
+                    )}
+                    style={{
+                      top: (start - startHour * 60) * PX_PER_MIN + 1,
+                      height: h,
+                      left: `calc(${(lane / lanes) * 100}% + 2px)`,
+                      width: `calc(${100 / lanes}% - 4px)`,
+                    }}
+                  >
+                    <span className='block truncate font-semibold'>
+                      <span className='tabular font-normal'>{time}</span> {l.student.first_name}
+                      {!multi && ` ${l.student.last_name}`}
+                      {/* Bloque corto: el estado va en la misma línea (nunca sólo el color). */}
+                      {h < 40 && <span className='font-normal opacity-90'> · {look.label}</span>}
+                    </span>
+                    {h >= 40 && <span className='block truncate opacity-90'>{look.label}</span>}
+                  </button>
+                )
+              })}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function WeekList({
+  days,
+  today,
+  byDay,
+  offOn,
+  tz,
+  onOpen,
+}: {
+  days: string[]
+  today: string
+  byDay: Map<string, LessonView[]>
+  offOn: (d: string) => TimeOff | undefined
+  tz: string
+  onOpen: (id: string) => void
+}) {
+  return (
+    <div className='space-y-3'>
+      {days.map((d) => {
+        const ls = byDay.get(d) ?? []
+        return (
+          <section key={d}>
+            <h2 className={cn('mb-1 text-sm font-semibold first-letter:uppercase', d === today ? 'text-primary' : 'text-muted-foreground')}>
+              {formatDayLong(d)}
+              {offOn(d) && <span className='ml-1 font-normal text-sky-800'>· {offOn(d)!.reason}</span>}
+            </h2>
+            {ls.length === 0 ? (
+              <p className='text-xs text-muted-foreground'>Sin clases</p>
+            ) : (
+              <div className='space-y-1'>
+                {ls.map((l) => {
+                  const look = blockLook(l)
+                  return (
+                    <button
+                      key={l.id}
+                      type='button'
+                      onClick={() => onOpen(l.id)}
+                      className={cn('flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm', look.cls)}
+                    >
+                      <span className='tabular font-semibold'>{formatTime(l.starts_at, tz)}</span>
+                      <span className='truncate flex-1'>{studentName(l.student)}</span>
+                      <span className='text-xs whitespace-nowrap'>{look.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+function MonthGrid({
+  day,
+  today,
+  byDay,
+  offOn,
+}: {
+  day: string
+  today: string
+  byDay: Map<string, LessonView[]>
+  offOn: (d: string) => TimeOff | undefined
+}) {
+  const links = usePanelLinks()
+  const month = day.slice(0, 7)
+  const from = startOfWeek(startOfMonth(day))
+  const to = addDays(startOfWeek(addDays(addMonths(startOfMonth(day), 1), -1)), 7)
+  const days: string[] = []
+  for (let d = from; d < to; d = addDays(d, 1)) days.push(d)
+  return (
+    <div>
+      <div className='grid grid-cols-7 gap-1 mb-1 text-center text-xs font-medium text-muted-foreground'>
+        {WEEKDAYS.map((w) => (
+          <div key={w.value}>{w.short}</div>
+        ))}
+      </div>
+      <div className='grid grid-cols-7 gap-1'>
+        {days.map((d) => {
+          const ls = (byDay.get(d) ?? []).filter((l) => l.status !== 'cancelled')
+          const pending = ls.filter((l) => blockLook(l).cls.includes('amber')).length
+          return (
+            <Link
+              key={d}
+              href={links.calendar({ v: 'dia', d })}
+              scroll={false}
+              aria-label={`${formatDayLong(d)}: ${ls.length} clases${pending ? `, ${pending} pendientes` : ''}`}
+              className={cn(
+                'rounded-lg border p-1.5 min-h-[56px] sm:min-h-[88px] text-xs hover:border-primary/50',
+                d.startsWith(month) ? 'bg-white' : 'bg-transparent opacity-50',
+                d === today && 'border-primary ring-1 ring-primary',
+                offOn(d) && 'bg-sky-50',
+              )}
+            >
+              <span className='font-semibold'>{Number(d.slice(8))}</span>
+              {ls.length > 0 && (
+                <p className='mt-1 tabular'>
+                  {ls.length} <span className='hidden sm:inline'>clase{ls.length > 1 ? 's' : ''}</span>
+                  {pending > 0 && <span className='block text-amber-800'>{pending} pend.</span>}
+                </p>
+              )}
+            </Link>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

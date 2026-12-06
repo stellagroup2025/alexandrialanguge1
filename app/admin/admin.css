@@ -1,0 +1,55 @@
+/*
+ * Tema del panel. Todo va dentro de .admin-root para no afectar nunca a la web
+ * pública (el CSS global se mantiene cargado al navegar entre rutas).
+ * Colores de marca: rojo pastel #d46a6a, carbón #2a2a2a, rosa claro #f2e9e9.
+ * El rojo de los botones se oscurece (#b54a4a) para cumplir contraste AA.
+ * `body:has(.admin-root)` hace que los diálogos y menús (que se montan en
+ * <body> mediante portales) también usen el tema del panel.
+ */
+.admin-root,
+body:has(.admin-root) {
+  --background: 0 25% 98%;
+  --foreground: 0 0% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 12%;
+  --primary: 0 42% 50%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 30% 94%;
+  --secondary-foreground: 0 0% 16%;
+  --muted: 0 20% 95%;
+  --muted-foreground: 0 0% 38%;
+  --accent: 0 35% 94%;
+  --accent-foreground: 0 0% 12%;
+  --destructive: 0 72% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 15% 89%;
+  --input: 0 15% 85%;
+  --ring: 0 42% 50%;
+  --radius: 0.75rem;
+}
+
+.admin-root {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.admin-root .tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Espacio para la navegación inferior + safe area en móviles con notch. */
+.admin-root .pb-safe-nav {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .admin-root .pb-safe-nav {
+    padding-bottom: 2rem;
+  }
+}
+.admin-root .bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom);
+}

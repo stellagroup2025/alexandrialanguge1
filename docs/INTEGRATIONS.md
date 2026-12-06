@@ -1,0 +1,148 @@
+# Integraciones
+
+## Supabase (activa)
+
+Base de datos, autenticación y RLS. Clientes en `lib/supabase/`:
+`server.ts` (Server Components y Actions, cookies), `client.ts` (navegador, sólo login y
+recuperación), `middleware.ts` (refresco de sesión).
+
+## WhatsApp mediante `wa.me` (activa)
+
+- `lib/admin/whatsapp.ts`: normaliza el teléfono a E.164, rellena la plantilla y construye
+  `https://wa.me/<número>?text=<texto codificado>`.
+- Plantillas editables en Ajustes. Variables: `{nombre}`, `{fecha}`, `{hora}`, `{duracion}`, `{importe}`,
+  `{saldo}`, `{enlace}`, `{sesiones}`, `{clases}`. Las variables sin valor
+  se eliminan del texto.
+- Al abrir WhatsApp se guarda un registro con estado **abierto**. Sólo pasa a **enviado** si la
+  profesora lo marca. El panel no puede saber si el mensaje se envió.
+- No se usa ninguna automatización no oficial de WhatsApp Web.
+
+**Futuro**: la API oficial de WhatsApp Business (Meta Cloud API) permitiría recordatorios
+automáticos y estados reales (`delivered`, `read`; ya existen en `message_status`). Requiere
+cuenta de Meta Business verificada, plantillas aprobadas y tiene coste por conversación.
+
+## Videollamada: Zoom y Google Meet (preparada; falta conectar la cuenta de la profesora)
+
+Sin configurar, todo funciona como antes: enlace por alumno o por defecto en Ajustes, y el botón
+de la clase lo abre.
+
+Con la integración conectada:
+
+- **Sala fija por alumno.** En la ficha del alumno, «Crear sala de Zoom/Meet» crea una reunión
+  permanente (Zoom: reunión recurrente sin hora fija; Meet: un «espacio») y guarda el enlace. En
+  Ajustes se puede elegir que se cree sola al dar de alta un alumno.
+- **Asistencia en la clase.** Como cada alumno tiene su sala, el panel sabe a qué clase
+  corresponde cada conexión (ventana de ±30 min alrededor de la hora). La clase muestra
+  «Se conectó · 45 min», «En la llamada» o «No se conectó», y el diálogo de Finalizar lo recuerda.
+  **Es sólo un aviso**: nunca marca la clase ni cobra nada por sí mismo.
+- **Qué se guarda** (`meeting_participations`): hora de entrada y salida y el nombre visible en la
+  llamada. No se guardan emails, grabaciones, audio, chat ni nada de lo que se habla. Sólo de las
+  salas de alumnos: de cualquier otra reunión de la cuenta no se guarda nada.
+- **Zoom avisa al momento** (webhook firmado). **Meet no tiene webhook sencillo**: el panel
+  pregunta como mucho cada 10 minutos al abrir el calendario, así que puede tardar un poco.
+- Si el permiso caduca o se retira, aparece un aviso rojo en el calendario («Zoom: necesita
+  reconectar») y el botón «Volver a conectar» en Ajustes.
+
+**Importante**: nada de esto se ha probado contra Zoom ni Google reales (la cuenta disponible
+durante el desarrollo no era la de la profesora). Está probado con eventos simulados firmados
+igual que los de Zoom (ver `TESTING.md`) y con respuestas simuladas de las APIs. Al conectar la
+cuenta real hay que hacer la comprobación final de abajo.
+
+### Antes de empezar
+
+- **Zoom gratis corta las reuniones a los 40 minutos**, también las de dos personas. Para clases de
+  una hora hace falta Zoom Pro (o superior) en la cuenta de la profesora.
+- **Google Meet con una cuenta personal gratuita** permite llamadas de dos personas largas.
+- El panel tiene que estar **desplegado** (Zoom necesita una URL pública para avisar). En local
+  sólo se puede probar con eventos simulados.
+- Hace falta en Vercel la clave `SUPABASE_SERVICE_ROLE_KEY` (sólo servidor) y una clave de
+  cifrado `VIDEO_TOKEN_KEY`. Ver `DEPLOYMENT.md` y `SECURITY.md`.
+
+### Conectar Zoom (una vez, con la cuenta de Zoom de la profesora)
+
+1. Entrar en <https://marketplace.zoom.us> con **su** cuenta → *Develop* → *Build App* →
+   **General App** (gestionada por la usuaria, *user-managed*). No hace falta publicarla en el
+   Marketplace si sólo la usa su cuenta.
+2. *OAuth*: Redirect URL y lista de permitidas =
+   `https://<dominio>/admin/integraciones/zoom/callback`.
+3. *Scopes* (permisos): leer su usuario y crear reuniones (en el Marketplace actual aparecen como
+   `user:read:user` y `meeting:write:meeting`; comprobar los nombres exactos al crearla).
+4. *Access* → *Event Subscription*: activar, URL
+   `https://<dominio>/api/integraciones/zoom/webhook`, y los eventos *Meeting → Participant/Host
+   joined meeting* y *Participant/Host left meeting* (y *App Deauthorized* si lo ofrece). Copiar el
+   **Secret Token** → `ZOOM_WEBHOOK_SECRET_TOKEN`. Pulsar *Validate* (el panel responde al reto).
+5. Copiar **Client ID** y **Client Secret** → `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET` en Vercel y
+   volver a desplegar.
+6. En el panel: Ajustes → Videollamadas → **Conectar Zoom** → aceptar en Zoom.
+
+Las salas que crea el panel tienen sala de espera y no dejan entrar antes que la anfitriona; se
+puede cambiar en Zoom en cada reunión.
+
+### Conectar Google Meet (una vez, con la cuenta de Google de la profesora)
+
+1. <https://console.cloud.google.com> con **su** cuenta → crear un proyecto.
+2. *APIs y servicios* → *Biblioteca* → activar **Google Meet REST API**.
+3. *Pantalla de consentimiento de OAuth*: tipo *Externo* (cuenta de Gmail) o *Interno* (si es una
+   cuenta de Google Workspace); añadir su email como usuaria de prueba; permisos `openid`, `email`
+   y `https://www.googleapis.com/auth/meetings.space.created` (crear salas y ver sólo las
+   reuniones de las salas creadas por esta app).
+4. *Credenciales* → *ID de cliente de OAuth* → *Aplicación web*. URI de redirección autorizada:
+   `https://<dominio>/admin/integraciones/google/callback`. Copiar ID y secreto →
+   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` en Vercel y volver a desplegar.
+5. En el panel: Ajustes → Videollamadas → **Conectar Google Meet** → aceptar.
+
+Ojo: si la app de Google se queda en modo *Prueba* con tipo *Externo*, **Google caduca el permiso
+cada 7 días** y habrá que reconectar. Pasarla a *En producción* lo evita; como sólo la usa ella,
+Google mostrará al conectar un aviso de «app no verificada» que se puede aceptar. Comprobarlo en
+el momento, porque Google cambia estas reglas.
+
+### Comprobación final con la cuenta real
+
+1. Crear la sala de un alumno de prueba (ficha → «Crear sala…») y comprobar que el enlace abre.
+2. Programar una clase de prueba para dentro de unos minutos y entrar a la sala con otro
+   dispositivo (como si fuera el alumno).
+3. Zoom: la clase debe mostrar «En la llamada» casi al momento. Meet: al cerrar la llamada y
+   volver a abrir el calendario (puede tardar unos minutos).
+4. Si algo falla, el motivo aparece en Ajustes → Videollamadas y en los registros de Vercel
+   (`[zoom webhook]`, `[video]`).
+
+### Simulación sin cuenta (local)
+
+`scripts/zoom-evento-simulado.mjs` envía eventos firmados como los de Zoom. El seed trae una
+conexión de Zoom simulada (sin tokens) y la sala `80000000001` de Ana:
+
+```bash
+node scripts/zoom-evento-simulado.mjs entra 80000000001 2026-12-05T18:31:00Z
+node scripts/zoom-evento-simulado.mjs sale  80000000001 2026-12-05T19:24:00Z
+```
+
+Necesita en `.env.local` valores **de prueba** de `ZOOM_*`, `VIDEO_TOKEN_KEY` y la
+`SUPABASE_SERVICE_ROLE_KEY` del Supabase local (`supabase status`).
+
+## Bizum y transferencias (manual)
+
+Se registran a mano. **No hay detección automática**: requeriría una integración bancaria
+autorizada (PSD2/agregador), que no está contratada.
+
+## Exportación CSV (activa)
+
+`/admin/cobros/exportar?from=AAAA-MM-DD&to=AAAA-MM-DD` (botón en Cobros): cobros y devoluciones del periodo con `;` como separador, coma decimal y BOM
+UTF-8 (Excel en español lo abre bien). No es una factura.
+
+## Formulario de contacto de la web
+
+`/contacto` guarda cada mensaje en `leads` (función `submit_contact`, ver `SECURITY.md`). En el
+calendario aparece el aviso «N contactos nuevos de la web», que abre `?panel=contactos`: mensaje,
+WhatsApp (`wa.me`), email y teléfono, «Marcar contactado», «Dar de alta como alumno» (abre el
+formulario de alumno relleno y enlaza el contacto), archivar y borrar. También se llega desde
+Alumnos → «Contactos de la web». **No envía avisos por email**: haría falta un servicio de correo
+(contratarlo requiere autorización).
+
+## Preparadas, sin activar
+
+| Integración | Estado |
+| --- | --- |
+| Enlaces de confirmación `/confirmar/[token]` | Tabla `confirmation_tokens` (sólo hash del token). Falta la ruta pública y el envío |
+| Portal de alumnos `/alumnos` y reservas `/reservar` | No creadas para no añadir URLs públicas sin contenido. Ver `ROADMAP.md` |
+| Google Calendar / ICS | No implementado |
+| Microsoft Teams | No implementado (mismo esquema que Zoom/Meet si hiciera falta) |

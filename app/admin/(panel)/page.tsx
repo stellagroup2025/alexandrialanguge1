@@ -1,0 +1,184 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { AlertTriangle, CalendarClock, Euro, Inbox, Package, Video, Wallet } from 'lucide-react'
+import { requireAdmin } from '@/lib/admin/context'
+import { addDays, addMonths, dayRangeUtc, isIsoDate, localRangeUtc, startOfMonth, startOfWeek, todayIso } from '@/lib/admin/dates'
+import { formatCents } from '@/lib/admin/money'
+import { calendarHref, panelHref, studentHref } from '@/lib/admin/panel-href'
+import { ensureSeriesHorizon, loadAdminData, loadLessons, loadPackageRemaining, loadTimeOff } from '@/lib/admin/queries'
+import { AdminDataProvider } from '@/components/admin/admin-data'
+import { Calendar, type CalendarView } from '@/components/admin/calendar'
+import { BillingPanel } from '@/components/admin/panels/billing-panel'
+import { LeadsPanel } from '@/components/admin/panels/leads-panel'
+import { PendingPanel } from '@/components/admin/panels/pending-panel'
+import { SettingsPanel } from '@/components/admin/panels/settings-panel'
+import { StudentPanel } from '@/components/admin/panels/student-panel'
+import { StudentsPanel } from '@/components/admin/panels/students-panel'
+import { AttendanceSync } from '@/components/admin/video-settings'
+import { PROVIDER_LABEL } from '@/lib/integrations/config'
+import { cn } from '@/lib/utils'
+
+export const metadata: Metadata = { title: 'Calendario' }
+
+type Sp = Record<string, string | undefined>
+
+/**
+ * Pantalla única del panel: el calendario. Todo lo demás (alumno, alumnos,
+ * cobros, ajustes, pendientes, contactos) se abre como panel encima, según la URL.
+ */
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<Sp> }) {
+  const ctx = await requireAdmin()
+  const tz = ctx.timezone
+  const today = todayIso(tz)
+  const sp = await searchParams
+  const view: CalendarView = sp.v === 'dia' || sp.v === 'semana' || sp.v === 'mes' ? sp.v : 'auto'
+  const day = isIsoDate(sp.d) ? sp.d : today
+
+  const from = view === 'mes' ? startOfWeek(startOfMonth(day)) : startOfWeek(day)
+  const to = view === 'mes' ? addDays(startOfWeek(addDays(addMonths(startOfMonth(day), 1), -1)), 7) : addDays(from, 7)
+
+  await ensureSeriesHorizon(ctx, to > addDays(today, 84) ? to : undefined)
+  const range = localRangeUtc(from, to, tz)
+  const nowIso = new Date().toISOString()
+  const tomorrow = dayRangeUtc(addDays(today, 1), tz)
+  const monthRange = localRangeUtc(startOfMonth(today), addMonths(startOfMonth(today), 1), tz)
+
+  const [adminData, lessons, timeOff, stale, balances, monthSum, tomorrowLessons, billingStudents, videoConns, newLeads] = await Promise.all([
+    loadAdminData(ctx),
+    loadLessons(ctx, range.from, range.to, { includeCancelled: true }),
+    loadTimeOff(ctx, from, addDays(to, -1)),
+    ctx.supabase
+      .from('lessons')
+      .select('id', { count: 'exact', head: true })
+      .eq('workspace_id', ctx.workspaceId)
+      .eq('status', 'scheduled')
+      .lt('ends_at', nowIso)
+      .gte('starts_at', dayRangeUtc(addDays(today, -60), tz).from),
+    ctx.supabase.from('student_balances').select('student_id, open_cents, overdue_cents').eq('workspace_id', ctx.workspaceId),
+    ctx.supabase.rpc('financial_summary', { p_workspace_id: ctx.workspaceId, p_from: monthRange.from, p_to: monthRange.to }),
+    ctx.supabase
+      .from('lessons')
+      .select('id, confirmation_status')
+      .eq('workspace_id', ctx.workspaceId)
+      .eq('status', 'scheduled')
+      .gte('starts_at', tomorrow.from)
+      .lt('starts_at', tomorrow.to),
+    ctx.supabase.from('students').select('id, first_name, billing_mode').eq('workspace_id', ctx.workspaceId).eq('status', 'active').in('billing_mode', ['monthly_fixed', 'package']),
+    ctx.supabase.from('video_connections').select('provider, last_error').eq('workspace_id', ctx.workspaceId),
+    ctx.supabase.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_id', ctx.workspaceId).eq('status', 'new'),
+  ])
+
+  // Avisos: sólo lo que pide acción. Cada uno abre su panel.
+  const staleCount = stale.count ?? 0
+  const pending = (balances.data ?? []).reduce((a, b) => a + Math.max(0, b.open_cents ?? 0), 0)
+  const overdue = (balances.data ?? []).some((b) => (b.overdue_cents ?? 0) > 0)
+  const receivedMonth = (monthSum.data as { received_cents?: number } | null)?.received_cents ?? 0
+  const unconfirmedTomorrow = (tomorrowLessons.data ?? []).filter((l) => l.confirmation_status !== 'confirmed').length
+  const packageStudents = (billingStudents.data ?? []).filter((s) => s.billing_mode === 'package')
+  const remaining = await loadPackageRemaining(ctx, packageStudents.map((s) => s.id))
+  const lowPackages = packageStudents.filter((s) => (remaining.get(s.id) ?? 0) <= ctx.settings.low_package_threshold)
+  const monthlyIds = (billingStudents.data ?? []).filter((s) => s.billing_mode === 'monthly_fixed').map((s) => s.id)
+  let missingMonthly = 0
+  if (monthlyIds.length) {
+    const { count } = await ctx.supabase
+      .from('charges')
+      .select('id', { count: 'exact', head: true })
+      .eq('workspace_id', ctx.workspaceId)
+      .eq('kind', 'monthly_fee')
+      .eq('period_month', startOfMonth(today))
+      .is('voided_at', null)
+    missingMonthly = Math.max(0, monthlyIds.length - (count ?? 0))
+  }
+
+  const videoErrors = (videoConns.data ?? []).filter((c) => c.last_error)
+  const meetConnected = (videoConns.data ?? []).some((c) => c.provider === 'google_meet' && !c.last_error)
+
+  let panel: React.ReactNode = null
+  if (sp.alumno) panel = <StudentPanel ctx={ctx} id={sp.alumno} />
+  else if (sp.panel === 'alumnos') panel = <StudentsPanel ctx={ctx} sp={sp} />
+  else if (sp.panel === 'cobros') panel = <BillingPanel ctx={ctx} sp={sp} />
+  else if (sp.panel === 'ajustes') panel = <SettingsPanel ctx={ctx} flash={{ video: sp.video, msg: sp.video_msg }} />
+  else if (sp.panel === 'pendientes') panel = <PendingPanel ctx={ctx} />
+  else if (sp.panel === 'contactos') panel = <LeadsPanel ctx={ctx} sp={sp} />
+
+  const newLeadsCount = newLeads.count ?? 0
+
+  return (
+    <AdminDataProvider value={adminData}>
+      <div className='mb-3 flex gap-2 overflow-x-auto pb-1 -mx-1 px-1' aria-label='Avisos'>
+        {newLeadsCount > 0 && (
+          <Chip href={panelHref(sp, 'contactos')} tone='info' icon={Inbox}>
+            {newLeadsCount} contacto{newLeadsCount > 1 ? 's' : ''} nuevo{newLeadsCount > 1 ? 's' : ''} de la web
+          </Chip>
+        )}
+        {staleCount > 0 && (
+          <Chip href={panelHref(sp, 'pendientes')} tone='warning' icon={AlertTriangle}>
+            {staleCount} sin finalizar
+          </Chip>
+        )}
+        <Chip href={panelHref(sp, 'cobros')} tone={pending > 0 ? (overdue ? 'danger' : 'warning') : 'neutral'} icon={Wallet}>
+          {pending > 0 ? `Te deben ${formatCents(pending)}` : 'Nadie te debe'}
+        </Chip>
+        <Chip href={panelHref(sp, 'cobros')} tone='success' icon={Euro}>
+          Cobrado este mes {formatCents(receivedMonth)}
+        </Chip>
+        {missingMonthly > 0 && (
+          <Chip href={panelHref(sp, 'cobros')} tone='warning' icon={Euro}>
+            {missingMonthly} mensualidad{missingMonthly > 1 ? 'es' : ''} por generar
+          </Chip>
+        )}
+        {unconfirmedTomorrow > 0 && (
+          <Chip href={calendarHref(sp, { v: 'dia', d: addDays(today, 1) })} tone='info' icon={CalendarClock}>
+            Mañana: {unconfirmedTomorrow} sin confirmar
+          </Chip>
+        )}
+        {videoErrors.map((c) => (
+          <Chip key={c.provider} href={panelHref(sp, 'ajustes')} tone='danger' icon={Video}>
+            {PROVIDER_LABEL[c.provider]}: necesita reconectar
+          </Chip>
+        ))}
+        {lowPackages.map((s) => (
+          <Chip key={s.id} href={studentHref(sp, s.id)} tone='warning' icon={Package}>
+            Bono de {s.first_name}: {remaining.get(s.id) ?? 0}
+          </Chip>
+        ))}
+      </div>
+
+      <Calendar view={view} day={day} today={today} lessons={lessons} timeOff={timeOff} />
+      {meetConnected && <AttendanceSync />}
+
+      {panel}
+    </AdminDataProvider>
+  )
+}
+
+const CHIP_TONE = {
+  warning: 'bg-amber-50 text-amber-900 border-amber-200',
+  danger: 'bg-red-50 text-red-800 border-red-200',
+  success: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  info: 'bg-sky-50 text-sky-800 border-sky-200',
+  neutral: 'bg-white text-muted-foreground',
+} as const
+
+function Chip({
+  href,
+  tone,
+  icon: Icon,
+  children,
+}: {
+  href: string
+  tone: keyof typeof CHIP_TONE
+  icon: React.ComponentType<{ className?: string }>
+  children: React.ReactNode
+}) {
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium whitespace-nowrap hover:shadow-sm', CHIP_TONE[tone])}
+    >
+      <Icon className='h-4 w-4' aria-hidden />
+      {children}
+    </Link>
+  )
+}

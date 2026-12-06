@@ -1,0 +1,186 @@
+'use server'
+
+import { z } from 'zod'
+import { normalizePhone } from '@/lib/admin/whatsapp'
+import { createSeries } from '@/lib/admin/series'
+import { todayIso } from '@/lib/admin/dates'
+import { dbErrorMessage } from '@/lib/admin/errors'
+import { createStudentRoom, integrationErrorMessage } from '@/lib/integrations/service'
+import { PROVIDER_LABEL } from '@/lib/integrations/config'
+import { cents, duration, fail, hhmm, isoDate, optionalText, optionalUrl, runAction, uuid } from './shared'
+
+const phone = z
+  .string()
+  .trim()
+  .max(30)
+  .optional()
+  .nullable()
+  .transform((v) => (v ? v : null))
+
+const studentSchema = z.object({
+  id: uuid.optional().nullable(),
+  firstName: z.string().trim().min(1, 'El nombre es obligatorio').max(80),
+  lastName: z.string().trim().max(120).default(''),
+  phone,
+  email: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .nullable()
+    .transform((v) => (v ? v.toLowerCase() : null))
+    .refine((v) => v === null || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v), 'Email no válido'),
+  level: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).optional().nullable(),
+  goals: optionalText(2000),
+  defaultPriceCents: cents,
+  defaultDurationMin: duration,
+  billingMode: z.enum(['per_lesson', 'monthly_settlement', 'monthly_fixed', 'package']),
+  monthlyFeeCents: cents.optional().nullable(),
+  preferredPaymentMethod: z.enum(['bizum', 'cash', 'transfer', 'card', 'other']).optional().nullable(),
+  meetingUrl: optionalUrl,
+  privateNotes: optionalText(8000),
+  payerName: optionalText(160),
+  payerPhone: phone,
+  status: z.enum(['active', 'paused', 'archived']).default('active'),
+  schedule: z
+    .object({
+      freq: z.enum(['weekly', 'biweekly', 'custom']),
+      intervalWeeks: z.number().int().min(1).max(8).default(1),
+      weekdays: z.array(z.number().int().min(1).max(7)).min(1, 'Elige al menos un día').max(7),
+      time: hhmm,
+      startsOn: isoDate,
+      lessonType: z.string().trim().min(1).max(60).default('Individual'),
+    })
+    .optional()
+    .nullable(),
+})
+
+export type SaveStudentResult =
+  | { ok: true; id: string; created?: number; overlaps?: { name: string; time: string }[]; room?: string }
+  | { ok: false; error: string; code?: string }
+
+export async function saveStudentAction(input: z.input<typeof studentSchema>): Promise<SaveStudentResult> {
+  return runAction(studentSchema, input, async (ctx, d) => {
+    const cc = ctx.settings.default_country_code
+    const phoneE164 = d.phone ? normalizePhone(d.phone, cc) : null
+    if (d.phone && !phoneE164) return { ok: false, error: 'Teléfono no válido. Usa el formato +34 600 000 000.' }
+    const payerPhone = d.payerPhone ? normalizePhone(d.payerPhone, cc) : null
+    if (d.payerPhone && !payerPhone) return { ok: false, error: 'Teléfono del responsable no válido.' }
+    if (d.billingMode === 'monthly_fixed' && !d.monthlyFeeCents) {
+      return { ok: false, error: 'Indica el importe de la mensualidad.' }
+    }
+
+    const row = {
+      first_name: d.firstName,
+      last_name: d.lastName,
+      phone: phoneE164,
+      email: d.email,
+      level: d.level ?? null,
+      goals: d.goals,
+      default_price_cents: d.defaultPriceCents,
+      default_duration_min: d.defaultDurationMin,
+      billing_mode: d.billingMode,
+      monthly_fee_cents: d.billingMode === 'monthly_fixed' ? (d.monthlyFeeCents ?? null) : null,
+      preferred_payment_method: d.preferredPaymentMethod ?? null,
+      meeting_url: d.meetingUrl,
+      private_notes: d.privateNotes,
+      payer_name: d.payerName,
+      payer_phone: payerPhone,
+    }
+
+    if (d.id) {
+      const { error } = await ctx.supabase.from('students').update(row).eq('id', d.id).eq('workspace_id', ctx.workspaceId)
+      return error ? fail(error) : { ok: true, id: d.id }
+    }
+
+    // Duplicados: mismo teléfono en un alumno no archivado.
+    if (phoneE164) {
+      const { data: dup } = await ctx.supabase
+        .from('students')
+        .select('id, first_name, last_name')
+        .eq('workspace_id', ctx.workspaceId)
+        .eq('phone', phoneE164)
+        .neq('status', 'archived')
+        .maybeSingle()
+      if (dup) return { ok: false, error: `Ya existe un alumno con ese teléfono: ${dup.first_name} ${dup.last_name}.` }
+    }
+
+    const { data: created, error } = await ctx.supabase
+      .from('students')
+      .insert({ ...row, workspace_id: ctx.workspaceId, status: 'active' })
+      .select('id')
+      .single()
+    if (error || !created) return fail(error)
+
+    // Sala de videollamada automática (si está activada en Ajustes). Si falla,
+    // el alumno queda creado igualmente y se avisa.
+    let room: string | undefined
+    const auto = ctx.settings.auto_meeting_provider
+    if (auto && !d.meetingUrl) {
+      try {
+        await createStudentRoom(ctx, created.id, auto)
+        room = `Sala de ${PROVIDER_LABEL[auto]} creada.`
+      } catch (e) {
+        room = `Atención: no se pudo crear la sala de ${PROVIDER_LABEL[auto]} (${integrationErrorMessage(e)})`
+      }
+    }
+
+    if (d.schedule) {
+      const r = await createSeries(ctx, {
+        studentId: created.id,
+        freq: d.schedule.freq,
+        intervalWeeks: d.schedule.intervalWeeks,
+        weekdays: d.schedule.weekdays,
+        time: d.schedule.time,
+        startsOn: d.schedule.startsOn,
+        until: null,
+        durationMin: d.defaultDurationMin,
+        priceCents: d.billingMode === 'per_lesson' || d.billingMode === 'monthly_settlement' ? d.defaultPriceCents : 0,
+        lessonType: d.schedule.lessonType,
+      })
+      if (!r.ok) return { ok: false, error: `Alumno creado, pero no se pudo crear el horario: ${r.error}` }
+      return { ok: true, id: created.id, created: r.created, overlaps: r.overlaps, room }
+    }
+    return { ok: true, id: created.id, room }
+  })
+}
+
+export async function setStudentStatusAction(input: { id: string; status: 'active' | 'paused' | 'archived' }) {
+  const schema = z.object({ id: uuid, status: z.enum(['active', 'paused', 'archived']) })
+  return runAction(schema, input, async (ctx, d) => {
+    const { error } = await ctx.supabase
+      .from('students')
+      .update({ status: d.status, archived_at: d.status === 'archived' ? new Date().toISOString() : null })
+      .eq('id', d.id)
+      .eq('workspace_id', ctx.workspaceId)
+    if (error) return fail(error)
+
+    // Al archivar se detienen sus series y se eliminan las clases futuras sin historial.
+    if (d.status === 'archived') {
+      const { data: rules, error: e2 } = await ctx.supabase
+        .from('recurrence_rules')
+        .select('id')
+        .eq('student_id', d.id)
+        .eq('active', true)
+      if (e2) return { ok: false, error: `El alumno se ha archivado, pero no se pudieron revisar sus horarios fijos: ${dbErrorMessage(e2)}` }
+      for (const r of rules ?? []) {
+        const { error: e3 } = await ctx.supabase.rpc('end_series', { p_rule_id: r.id, p_from: todayIso(ctx.timezone) })
+        if (e3) return { ok: false, error: `El alumno se ha archivado, pero no se pudo terminar un horario fijo: ${dbErrorMessage(e3)}` }
+      }
+    }
+    return { ok: true }
+  })
+}
+
+/**
+ * Derecho de supresión: borra nombre, contacto, notas y mensajes de un alumno
+ * ARCHIVADO. Se conservan importes y fechas de clases, cargos y pagos.
+ * No se puede deshacer.
+ */
+export async function eraseStudentDataAction(input: { id: string; confirm: string }) {
+  const schema = z.object({ id: uuid, confirm: z.literal('BORRAR', { errorMap: () => ({ message: 'Escribe BORRAR para confirmar.' }) }) })
+  return runAction(schema, input, async (ctx, d) => {
+    const { error } = await ctx.supabase.rpc('erase_student_personal_data', { p_student_id: d.id })
+    return error ? fail(error) : { ok: true }
+  })
+}

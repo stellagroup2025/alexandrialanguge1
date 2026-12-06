@@ -18,6 +18,7 @@ yarn-error.log*
 
 # env files
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -25,3 +26,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# segundo servidor de desarrollo (NEXT_DIST_DIR)
+/.next-panel/
+/.next-build/
+
+# Playwright
+/test-results/
+/playwright-report/
