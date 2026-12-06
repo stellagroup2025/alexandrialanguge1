@@ -7,6 +7,7 @@ test('efectivo: resumen mensual para quien recoge el efectivo', async ({ page, c
 
   // 1. Ajustes: quién recoge el efectivo.
   await login(page, '/admin?panel=ajustes', /panel=ajustes$/)
+  await page.getByRole('dialog', { name: 'Ajustes' }).getByRole('tab', { name: 'Efectivo' }).click()
   const form = page.getByRole('dialog', { name: 'Ajustes' }).getByRole('form', { name: 'Quién recoge el efectivo' })
   await form.getByLabel('Quién lo recoge').fill('Rosa Prueba')
   await form.getByLabel('Teléfono (WhatsApp)').fill('600 000 000')

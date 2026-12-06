@@ -29,7 +29,7 @@ export function PanelSheet({
   title: string
   description?: React.ReactNode
   children: React.ReactNode
-  /** 'xl' para paneles con tablas (Cobros). */
+  /** 'xl' para los paneles principales (Alumnos, ficha del alumno, Cobros, Ajustes): mismo tamaño. */
   size?: 'xl'
 }) {
   const router = useRouter()

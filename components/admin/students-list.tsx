@@ -32,6 +32,9 @@ const FILTERS = [
   { key: 'archivados', label: 'Archivados', test: (r: Row) => r.status === 'archived' },
 ] as const
 
+/** En ordenador la lista es una tabla; en móvil, una fila por alumno. */
+const COLS = 'md:grid md:grid-cols-[minmax(0,1.7fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_8.5rem_minmax(0,1fr)_1rem] md:items-center md:gap-3'
+
 const normalize = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 export function StudentsList({
@@ -64,8 +67,8 @@ export function StudentsList({
 
   return (
     <div className='space-y-3'>
-      <div className='flex gap-2'>
-        <div className='relative flex-1'>
+      <div className='flex flex-wrap items-center gap-2'>
+        <div className='relative min-w-0 flex-1 lg:max-w-sm'>
           <Search className='absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground' aria-hidden />
           <input
             value={q}
@@ -75,61 +78,80 @@ export function StudentsList({
             className='h-11 w-full rounded-full border border-input bg-white pl-9 pr-4 text-sm'
           />
         </div>
-        <NewStudentButton timezone={timezone} defaults={defaults} />
-      </div>
-
-      {!q && (
-        <div role='group' aria-label={t('Filtro')} className='flex gap-1 overflow-x-auto'>
-          {FILTERS.map((f) => {
-            const n = rows.filter(f.test).length
-            return (
-              <button
-                key={f.key}
-                type='button'
-                aria-pressed={filter === f.key}
-                onClick={() => setFilter(f.key)}
-                className={cn(
-                  'rounded-full border px-3 py-1.5 text-sm whitespace-nowrap',
-                  filter === f.key ? 'bg-primary text-primary-foreground border-primary' : 'bg-white hover:bg-accent',
-                )}
-              >
-                {t(f.label)} <span className='tabular opacity-80'>{n}</span>
-              </button>
-            )
-          })}
+        {!q && (
+          <div role='group' aria-label={t('Filtro')} className='order-3 flex w-full gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:order-none lg:w-auto'>
+            {FILTERS.map((f) => {
+              const n = rows.filter(f.test).length
+              return (
+                <button
+                  key={f.key}
+                  type='button'
+                  aria-pressed={filter === f.key}
+                  onClick={() => setFilter(f.key)}
+                  className={cn(
+                    'rounded-full border px-3 py-1.5 text-sm whitespace-nowrap',
+                    filter === f.key ? 'bg-primary text-primary-foreground border-primary' : 'bg-white hover:bg-accent',
+                  )}
+                >
+                  {t(f.label)} <span className='tabular opacity-80'>{n}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+        <div className='lg:ml-auto'>
+          <NewStudentButton timezone={timezone} defaults={defaults} />
         </div>
-      )}
+      </div>
 
       {list.length === 0 ? (
         <EmptyState>{q ? t('Ningún alumno coincide con la búsqueda.') : t('No hay alumnos en esta lista.')}</EmptyState>
       ) : (
-        <ul className='divide-y rounded-xl border bg-white'>
-          {list.map((s) => (
-            <li key={s.id}>
-              <Link href={links.student(s.id)} scroll={false} className='flex items-center gap-3 px-3 py-2.5 hover:bg-accent/50 min-h-[60px]'>
-                <div className='h-9 w-9 shrink-0 rounded-full bg-secondary flex items-center justify-center font-semibold text-sm'>
-                  {s.first_name.slice(0, 1)}
-                  {s.last_name.slice(0, 1)}
-                </div>
-                <div className='min-w-0 flex-1'>
-                  <p className='font-medium truncate'>
-                    {studentName(s)} {s.level && <span className='text-xs text-muted-foreground'>· {s.level}</span>}
+        <div className='rounded-xl border bg-white'>
+          <div aria-hidden className={cn('hidden border-b px-4 py-2 text-xs font-medium text-muted-foreground', COLS)}>
+            <span>{t('Alumno')}</span>
+            <span>{t('Cómo paga')}</span>
+            <span>{t('Próxima clase')}</span>
+            <span>{t('Teléfono')}</span>
+            <span>{t('Saldo')}</span>
+            <span />
+          </div>
+          <ul className='divide-y'>
+            {list.map((s) => (
+              <li key={s.id}>
+                <Link href={links.student(s.id)} scroll={false} className={cn('flex items-center gap-3 px-3 py-2.5 hover:bg-accent/50 min-h-[60px] md:px-4', COLS)}>
+                  <div className='flex min-w-0 flex-1 items-center gap-3'>
+                    <div className='h-9 w-9 shrink-0 rounded-full bg-secondary flex items-center justify-center font-semibold text-sm'>
+                      {s.first_name.slice(0, 1)}
+                      {s.last_name.slice(0, 1)}
+                    </div>
+                    <div className='min-w-0'>
+                      <p className='font-medium truncate'>
+                        {studentName(s)} {s.level && <span className='text-xs text-muted-foreground'>· {s.level}</span>}
+                      </p>
+                      <p className='text-xs text-muted-foreground truncate md:hidden'>
+                        {t(BILLING_MODE_LABEL[s.billing_mode])}
+                        {s.next_at ? ` · ${t('Próxima: {date}', { date: formatDateTime(s.next_at, timezone, lang) })}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <p className='hidden truncate text-sm md:block'>{t(BILLING_MODE_LABEL[s.billing_mode])}</p>
+                  <p className={cn('hidden truncate text-sm tabular md:block', !s.next_at && 'text-muted-foreground')}>
+                    {s.next_at ? formatDateTime(s.next_at, timezone, lang) : '—'}
                   </p>
-                  <p className='text-xs text-muted-foreground truncate'>
-                    {t(BILLING_MODE_LABEL[s.billing_mode])}
-                    {s.next_at ? ` · ${t('Próxima: {date}', { date: formatDateTime(s.next_at, timezone, lang) })}` : ''}
-                  </p>
-                </div>
-                <div className='flex flex-col items-end gap-1'>
-                  {s.status !== 'active' && <StatusPill tone='neutral'>{t(STUDENT_STATUS_LABEL[s.status])}</StatusPill>}
-                  {s.balance_cents > 0 && <StatusPill tone={s.overdue_cents > 0 ? 'danger' : 'warning'}>{t('Debe {amount}', { amount: formatCents(s.balance_cents) })}</StatusPill>}
-                  {s.balance_cents < 0 && <StatusPill tone='success'>{t('A favor {amount}', { amount: formatCents(-s.balance_cents) })}</StatusPill>}
-                </div>
-                <ChevronRight className='h-4 w-4 text-muted-foreground' aria-hidden />
-              </Link>
-            </li>
-          ))}
-        </ul>
+                  <p className={cn('hidden truncate text-sm tabular md:block', !s.phone && 'text-muted-foreground')}>{s.phone ?? '—'}</p>
+                  <div className='flex flex-col items-end gap-1 md:flex-row md:flex-wrap md:items-center'>
+                    {s.status !== 'active' && <StatusPill tone='neutral'>{t(STUDENT_STATUS_LABEL[s.status])}</StatusPill>}
+                    {s.balance_cents > 0 && <StatusPill tone={s.overdue_cents > 0 ? 'danger' : 'warning'}>{t('Debe {amount}', { amount: formatCents(s.balance_cents) })}</StatusPill>}
+                    {s.balance_cents < 0 && <StatusPill tone='success'>{t('A favor {amount}', { amount: formatCents(-s.balance_cents) })}</StatusPill>}
+                    {s.balance_cents === 0 && s.status === 'active' && <span className='hidden text-sm text-muted-foreground md:inline'>{t('Al día')}</span>}
+                  </div>
+                  <ChevronRight className='h-4 w-4 text-muted-foreground' aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )

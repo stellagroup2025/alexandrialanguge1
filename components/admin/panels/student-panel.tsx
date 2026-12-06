@@ -124,6 +124,7 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
 
   return (
     <PanelSheet
+      size='xl'
       title={studentName(s)}
       description={
         <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
@@ -139,6 +140,9 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
         </span>
       }
     >
+      {/* En ordenador, dos columnas: el alumno y sus clases a la izquierda; el dinero y el historial a la derecha. */}
+      <div className='grid gap-x-6 gap-y-3 lg:grid-cols-2'>
+      <div className='grid min-w-0 content-start gap-3'>
       <div className='flex flex-wrap gap-3 text-sm'>
         {s.phone && (
           <a href={`tel:${s.phone}`} className='inline-flex items-center gap-1 hover:underline'>
@@ -252,7 +256,9 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
         </Section>
       )}
 
-      <Section title='Pagos y cargos' className='mt-2'>
+      </div>
+      <div className='grid min-w-0 content-start gap-3'>
+      <Section title='Pagos y cargos' className='mt-2 lg:mt-0'>
         {movements.length === 0 ? (
           <EmptyState>{t('Sin cargos ni pagos todavía.')}</EmptyState>
         ) : (
@@ -319,6 +325,8 @@ export async function StudentPanel({ ctx, id }: { ctx: AdminContext; id: string 
           </ul>
         </Section>
       )}
+      </div>
+      </div>
     </PanelSheet>
   )
 }

@@ -181,7 +181,9 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
 
   return (
     <PanelSheet size='xl' title='Cobros' description={t('Del {from} al {to}', { from: formatDateNumeric(period.from, lang), to: formatDateNumeric(addDays(period.to, -1), lang) })}>
-      <nav aria-label={t('Periodo')} className='flex flex-wrap gap-1'>
+      {/* Periodo a la izquierda y, si hay mensualidades, generarlas a la derecha. */}
+      <div className='flex flex-wrap items-start gap-2'>
+      <nav aria-label={t('Periodo')} className='flex min-w-0 basis-full flex-wrap gap-1 sm:basis-0 sm:flex-1'>
         {PERIODS.map((p) => (
           <Link
             key={p.key}
@@ -217,6 +219,12 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
           </form>
         </details>
       </nav>
+      {(monthlyStudents.count ?? 0) > 0 && (
+        <div className='grid w-full sm:w-auto'>
+          <GenerateMonthlyButton month={startOfMonth(today)} missing={missingMonthly} />
+        </div>
+      )}
+      </div>
 
       <div className='grid grid-cols-2 lg:grid-cols-4 gap-2'>
         <Kpi label='Cobrado' value={formatCents(s.received_cents ?? 0)} tone='success' hint={s.refunded_cents ? t('Devuelto: {amount}', { amount: formatCents(s.refunded_cents) }) : 'En el periodo'} />
@@ -229,8 +237,6 @@ export async function BillingPanel({ ctx, sp }: { ctx: AdminContext; sp: Sp }) {
         />
         <Kpi label='Clases realizadas' value={String(s.lessons_completed ?? 0)} hint={t('{hours} h · previsto {amount}', { hours, amount: formatCents(s.expected_cents ?? 0) })} />
       </div>
-
-      {(monthlyStudents.count ?? 0) > 0 && <GenerateMonthlyButton month={startOfMonth(today)} missing={missingMonthly} />}
 
       {collector && (
         <div className='flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white px-4 py-3'>

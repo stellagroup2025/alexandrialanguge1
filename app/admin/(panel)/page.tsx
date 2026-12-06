@@ -112,7 +112,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   if (sp.alumno) panel = <StudentPanel ctx={ctx} id={sp.alumno} />
   else if (sp.panel === 'alumnos') panel = <StudentsPanel ctx={ctx} sp={sp} />
   else if (sp.panel === 'cobros') panel = <BillingPanel ctx={ctx} sp={sp} />
-  else if (sp.panel === 'ajustes') panel = <SettingsPanel ctx={ctx} flash={{ video: sp.video, msg: sp.video_msg }} />
+  else if (sp.panel === 'ajustes') panel = <SettingsPanel ctx={ctx} flash={{ video: sp.video, msg: sp.video_msg }} section={sp.s} />
   else if (sp.panel === 'pendientes') panel = <PendingPanel ctx={ctx} />
   else if (sp.panel === 'contactos' && ctx.seesAll) panel = <LeadsPanel ctx={ctx} sp={sp} />
   else if (sp.panel === 'importar') panel = <ImportPanel />
@@ -162,7 +162,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           </Chip>
         )}
         {videoErrors.map((c) => (
-          <Chip key={c.provider} href={panelHref(sp, 'ajustes')} tone='danger' icon={Video}>
+          <Chip key={c.provider} href={panelHref(sp, 'ajustes', { s: 'video' })} tone='danger' icon={Video}>
             {t('{provider}: necesita reconectar', { provider: PROVIDER_LABEL[c.provider] })}
           </Chip>
         ))}

@@ -13,7 +13,7 @@ test('el panel se cambia a inglés y vuelve a español', async ({ page }) => {
   await header.getByRole('link', { name: 'Billing' }).click()
   await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible()
 
-  await page.goto('/admin?panel=ajustes')
+  await page.goto('/admin?panel=ajustes&s=cuenta')
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await expect(settings.getByText('Panel language')).toBeVisible()
   await settings.getByRole('button', { name: 'Español' }).click()

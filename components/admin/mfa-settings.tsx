@@ -37,7 +37,7 @@ export function MfaSettings({ factorId, required }: { factorId: string | null; r
       )}
       {!factorId && (
         <Button asChild size='sm' className='h-9 rounded-full'>
-          <a href={`/admin/verificar?alta=1&next=${encodeURIComponent('/admin?panel=ajustes')}`}>{t('Activar')}</a>
+          <a href={`/admin/verificar?alta=1&next=${encodeURIComponent('/admin?panel=ajustes&s=cuenta')}`}>{t('Activar')}</a>
         </Button>
       )}
       {factorId && !required && (
