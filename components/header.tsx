@@ -100,11 +100,12 @@ export default function Header({ currentPage }: HeaderProps) {
 
       {/* Mobile Menu Drawer */}
       <div
-        // Cerrado: además de fuera de pantalla, invisible (en iPhone un fijo
-        // escondido con transform puede alargar la página).
+        // Cerrado no existe en la página (display:none). En Chrome de iPhone un
+        // elemento fijo más alto que la pantalla, aunque esté escondido a un
+        // lado, deja bajar más allá del footer (pantalla en blanco).
         aria-hidden={!isMobileMenuOpen}
-        className={`fixed top-0 right-0 h-[100dvh] w-80 bg-white shadow-xl transform transition-[transform,visibility] duration-300 ease-in-out z-[60] md:hidden ${
-          isMobileMenuOpen ? 'translate-x-0 visible' : 'translate-x-full invisible'
+        className={`fixed inset-y-0 right-0 w-80 bg-white shadow-xl z-[60] md:hidden ${
+          isMobileMenuOpen ? 'animate-in slide-in-from-right duration-300' : 'hidden'
         }`}
       >
         <div className='flex flex-col h-full'>
