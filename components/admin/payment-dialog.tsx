@@ -8,6 +8,8 @@ import { recordPaymentAction } from '@/app/admin/actions/payments'
 import { RECEIVED_METHODS, PAYMENT_METHOD_LABEL, type PaymentMethod } from '@/lib/admin/labels'
 import { formatCents } from '@/lib/admin/money'
 import { todayIso } from '@/lib/admin/dates'
+import { useAdminData } from './admin-data'
+import { WhatsAppDialog } from './whatsapp-dialog'
 import { Field, MoneyInput, NativeSelect, newIdempotencyKey, Notice, Sheet } from './ui'
 import { useServerAction } from './use-server-action'
 
@@ -18,7 +20,14 @@ export function PaymentDialog({
   timezone,
   suggestedCents,
 }: {
-  student: { id: string; first_name: string; balance_cents: number; preferred_payment_method: PaymentMethod | null }
+  student: {
+    id: string
+    first_name: string
+    phone?: string | null
+    email?: string | null
+    balance_cents: number
+    preferred_payment_method: PaymentMethod | null
+  }
   open: boolean
   onOpenChange: (open: boolean) => void
   timezone: string
@@ -34,6 +43,9 @@ export function PaymentDialog({
   const [notes, setNotes] = useState('')
   const keyRef = useRef(newIdempotencyKey())
   const { run, pending } = useServerAction()
+  const data = useAdminData()
+  // Tras guardar: importe cobrado, para ofrecer la confirmación al alumno.
+  const [done, setDone] = useState<number | null>(null)
 
   useEffect(() => {
     if (open) {
@@ -42,6 +54,7 @@ export function PaymentDialog({
       setMethod(initialMethod)
       setDate(todayIso(timezone))
       setNotes('')
+      setDone(null)
       keyRef.current = newIdempotencyKey()
     }
   }, [open, student.balance_cents, suggestedCents, initialMethod, timezone])
@@ -60,10 +73,26 @@ export function PaymentDialog({
         }),
       { success: `Pago de ${formatCents(amount)} registrado.` },
     )
-    if (r?.ok) onOpenChange(false)
+    if (!r?.ok) return
+    if (student.phone || student.email) setDone(amount)
+    else onOpenChange(false)
   }
 
   const after = student.balance_cents - (amount ?? 0)
+
+  if (done !== null) {
+    return (
+      <WhatsAppDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        student={{ id: student.id, first_name: student.first_name, phone: student.phone ?? null, email: student.email }}
+        templates={data.templates}
+        vars={{ nombre: student.first_name, importe: formatCents(done), saldo: formatCents(Math.max(0, after)) }}
+        defaultTemplate='payment_received'
+        intro={`Pago de ${formatCents(done)} registrado. ¿Le mandas la confirmación?`}
+      />
+    )
+  }
 
   return (
     <Sheet

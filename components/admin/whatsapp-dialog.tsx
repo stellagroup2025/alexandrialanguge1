@@ -24,6 +24,7 @@ export function WhatsAppDialog({
   templates,
   vars,
   defaultTemplate,
+  intro,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -32,6 +33,8 @@ export function WhatsAppDialog({
   templates: Template[]
   vars: TemplateVars
   defaultTemplate?: string
+  /** Aviso arriba del mensaje (p. ej. «Pago registrado»). */
+  intro?: React.ReactNode
 }) {
   const [key, setKey] = useState(defaultTemplate ?? templates[0]?.key ?? '')
   const [text, setText] = useState('')
@@ -84,6 +87,7 @@ export function WhatsAppDialog({
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={`Mensaje a ${student.first_name}`}>
       <div className='space-y-3'>
+        {intro && <Notice tone='success'>{intro}</Notice>}
         <div role='tablist' aria-label='Cómo enviarlo' className='grid grid-cols-2 gap-1 rounded-full border bg-muted p-1'>
           {(['whatsapp', 'email'] as const).map((c) => (
             <button

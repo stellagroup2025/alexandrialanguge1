@@ -114,7 +114,14 @@ export function StudentActions({
           open
           onOpenChange={close}
           timezone={data.timezone}
-          student={{ id: student.id, first_name: student.first_name, balance_cents: balanceCents, preferred_payment_method: student.preferred_payment_method }}
+          student={{
+            id: student.id,
+            first_name: student.first_name,
+            phone: student.phone,
+            email: student.email,
+            balance_cents: balanceCents,
+            preferred_payment_method: student.preferred_payment_method,
+          }}
         />
       )}
       {dialog === 'wa' && (
