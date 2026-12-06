@@ -5,14 +5,14 @@
  */
 // El orden importa: es el del reparto (ver `pickStudentColor`), así que los
 // primeros son los que más contrastan entre sí.
-export const STUDENT_COLORS = ['blue', 'orange', 'lime', 'fuchsia', 'sky', 'yellow', 'teal', 'pink', 'violet', 'stone', 'cyan', 'indigo'] as const
+export const STUDENT_COLORS = ['blue', 'orange', 'lime', 'fuchsia', 'yellow', 'cyan', 'pink', 'violet', 'stone', 'sky', 'teal', 'indigo'] as const
 export type StudentColor = (typeof STUDENT_COLORS)[number]
 
 export const STUDENT_COLOR_LABEL: Record<StudentColor, string> = {
   blue: 'Azul',
-  sky: 'Celeste',
+  sky: 'Arena',
   cyan: 'Turquesa',
-  teal: 'Verde petróleo',
+  teal: 'Verde',
   lime: 'Lima',
   yellow: 'Amarillo',
   orange: 'Naranja',

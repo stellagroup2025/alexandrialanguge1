@@ -2,29 +2,37 @@ import { cn } from '@/lib/utils'
 import { studentColor, type StudentColor } from '@/lib/admin/student-colors'
 
 /**
- * Clases de cada color: bloque del calendario (fondo, borde, texto) y punto.
- * Colores sólidos que se distinguen por tono y también por claridad (unos
- * oscuros con texto blanco, otros vivos con texto oscuro): en pastel, el azul,
- * el celeste, el añil y el violeta se confundían.
+ * Clases de cada color. Fondo pastel (`block`) con una franja viva a la izquierda
+ * (`bar`) que ayuda a distinguir dos pasteles vecinos; `dot` es el punto de las
+ * listas y `swatch` la muestra del selector. Los tonos están repartidos por todo
+ * el círculo de color: con sólo azules y violetas en pastel no se distinguían.
+ * El nombre interno (el que se guarda) no siempre coincide con el tono: `sky` es
+ * arena, `teal` es verde y `cyan` es turquesa.
  */
-export const STUDENT_COLOR_CLASS: Record<StudentColor, { block: string; dot: string }> = {
-  blue: { block: 'bg-blue-600 border-blue-700 text-white', dot: 'bg-blue-600' },
-  sky: { block: 'bg-sky-300 border-sky-400 text-sky-950', dot: 'bg-sky-300' },
-  cyan: { block: 'bg-cyan-500 border-cyan-600 text-cyan-950', dot: 'bg-cyan-500' },
-  teal: { block: 'bg-teal-800 border-teal-900 text-white', dot: 'bg-teal-800' },
-  lime: { block: 'bg-lime-400 border-lime-500 text-lime-950', dot: 'bg-lime-400' },
-  yellow: { block: 'bg-yellow-300 border-yellow-400 text-yellow-950', dot: 'bg-yellow-300' },
-  orange: { block: 'bg-orange-400 border-orange-500 text-orange-950', dot: 'bg-orange-400' },
-  pink: { block: 'bg-pink-300 border-pink-400 text-pink-950', dot: 'bg-pink-300' },
-  fuchsia: { block: 'bg-fuchsia-500 border-fuchsia-600 text-fuchsia-950', dot: 'bg-fuchsia-500' },
-  violet: { block: 'bg-violet-600 border-violet-700 text-white', dot: 'bg-violet-600' },
-  indigo: { block: 'bg-indigo-950 border-indigo-950 text-white', dot: 'bg-indigo-950' },
-  stone: { block: 'bg-stone-500 border-stone-600 text-white', dot: 'bg-stone-500' },
+export const STUDENT_COLOR_CLASS: Record<StudentColor, { block: string; bar: string; dot: string; swatch: string }> = {
+  blue: { block: 'bg-blue-200 border-blue-300 text-blue-950', bar: 'border-l-blue-500', dot: 'bg-blue-500', swatch: 'bg-blue-200 border-blue-500' },
+  orange: { block: 'bg-orange-200 border-orange-300 text-orange-950', bar: 'border-l-orange-500', dot: 'bg-orange-500', swatch: 'bg-orange-200 border-orange-500' },
+  lime: { block: 'bg-lime-200 border-lime-300 text-lime-950', bar: 'border-l-lime-500', dot: 'bg-lime-500', swatch: 'bg-lime-200 border-lime-500' },
+  fuchsia: { block: 'bg-fuchsia-300 border-fuchsia-400 text-fuchsia-950', bar: 'border-l-fuchsia-600', dot: 'bg-fuchsia-500', swatch: 'bg-fuchsia-300 border-fuchsia-600' },
+  yellow: { block: 'bg-yellow-200 border-yellow-300 text-yellow-950', bar: 'border-l-yellow-500', dot: 'bg-yellow-400', swatch: 'bg-yellow-200 border-yellow-500' },
+  cyan: { block: 'bg-teal-200 border-teal-300 text-teal-950', bar: 'border-l-teal-500', dot: 'bg-teal-500', swatch: 'bg-teal-200 border-teal-500' },
+  pink: { block: 'bg-rose-200 border-rose-300 text-rose-950', bar: 'border-l-rose-400', dot: 'bg-rose-400', swatch: 'bg-rose-200 border-rose-400' },
+  violet: { block: 'bg-violet-200 border-violet-300 text-violet-950', bar: 'border-l-violet-500', dot: 'bg-violet-500', swatch: 'bg-violet-200 border-violet-500' },
+  stone: { block: 'bg-stone-300 border-stone-400 text-stone-950', bar: 'border-l-stone-600', dot: 'bg-stone-500', swatch: 'bg-stone-300 border-stone-600' },
+  sky: { block: 'bg-[#ecd9b9] border-[#dcc296] text-stone-950', bar: 'border-l-[#a8763e]', dot: 'bg-[#b98a52]', swatch: 'bg-[#ecd9b9] border-[#a8763e]' },
+  teal: { block: 'bg-green-200 border-green-300 text-green-950', bar: 'border-l-green-600', dot: 'bg-green-600', swatch: 'bg-green-200 border-green-600' },
+  indigo: { block: 'bg-indigo-200 border-indigo-300 text-indigo-950', bar: 'border-l-indigo-800', dot: 'bg-indigo-800', swatch: 'bg-indigo-200 border-indigo-800' },
 }
 
-/** Clases del bloque de un alumno en el calendario. */
+/** Fondo, borde y texto del color de un alumno (bloques y círculo de iniciales). */
 export function studentBlockClass(student: { id: string; color?: string | null }) {
   return STUDENT_COLOR_CLASS[studentColor(student)].block
+}
+
+/** Bloque del calendario: lo anterior más la franja viva a la izquierda. */
+export function studentCalendarClass(student: { id: string; color?: string | null }) {
+  const c = STUDENT_COLOR_CLASS[studentColor(student)]
+  return cn(c.block, 'border-l-4', c.bar)
 }
 
 /** Punto con el color del alumno (listas y filtros). */

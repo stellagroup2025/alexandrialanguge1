@@ -245,7 +245,7 @@ export function StudentFormDialog({
                 aria-label={t(STUDENT_COLOR_LABEL[c])}
                 title={t(STUDENT_COLOR_LABEL[c])}
                 onClick={() => set('color', c)}
-                className={cn('h-8 w-8 rounded-full border-2 border-white ring-offset-1', STUDENT_COLOR_CLASS[c].dot, v.color === c ? 'ring-2 ring-foreground' : 'hover:ring-2 hover:ring-foreground/30')}
+                className={cn('h-8 w-8 rounded-full border-2 ring-offset-1', STUDENT_COLOR_CLASS[c].swatch, v.color === c ? 'ring-2 ring-foreground' : 'hover:ring-2 hover:ring-foreground/30')}
               />
             ))}
           </div>

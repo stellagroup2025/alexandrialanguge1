@@ -6,7 +6,7 @@ test('cada alumno tiene su color en el calendario y se puede cambiar', async ({ 
   const luis = page.getByRole('button', { name: /^Luis Prueba, 17:00, / }).first()
   const ana = page.getByRole('button', { name: /^Ana Ejemplo, 18:00, / }).first()
   // Color automático: cada alumno el suyo, y distinto entre ellos.
-  const colorOf = async (l: typeof luis) => ((await l.getAttribute('class')) ?? '').match(/\bbg-([a-z]+-\d{3})\b/)?.[1]
+  const colorOf = async (l: typeof luis) => ((await l.getAttribute('class')) ?? '').match(/(?:^|\s)bg-(\S+)/)?.[1]
   const before = await colorOf(luis)
   expect(before).toBeTruthy()
   expect(await colorOf(ana)).not.toBe(before)
@@ -18,7 +18,7 @@ test('cada alumno tiene su color en el calendario y se puede cambiar', async ({ 
   await ficha.getByRole('button', { name: 'Más acciones' }).first().click()
   await page.getByRole('menuitem', { name: 'Editar datos' }).click()
   const form = page.getByRole('dialog', { name: 'Editar alumno' })
-  const target = before === 'violet-600' ? { name: 'Rosa', cls: /\bbg-pink-300\b/ } : { name: 'Violeta', cls: /\bbg-violet-600\b/ }
+  const target = before === 'violet-200' ? { name: 'Rosa', cls: /\bbg-rose-200\b/ } : { name: 'Violeta', cls: /\bbg-violet-200\b/ }
   await form.getByRole('button', { name: target.name, exact: true }).click()
   await form.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(form).toBeHidden()
@@ -41,7 +41,7 @@ test('un alumno nuevo recibe un color que no tiene ningún otro', async ({ page 
   await expect(list.getByText('Colorín Nuevo')).toBeVisible()
   // El círculo con las iniciales lleva el color del alumno.
   const avatars = await list.locator('div.h-9.w-9.rounded-full').evaluateAll((els) =>
-    els.map((el) => ({ row: el.parentElement?.textContent ?? '', bg: el.className.match(/\bbg-[a-z]+-\d{3}\b/)?.[0] ?? '' })),
+    els.map((el) => ({ row: el.parentElement?.textContent ?? '', bg: el.className.match(/(?:^|\s)bg-\S+/)?.[0]?.trim() ?? '' })),
   )
   const mine = avatars.find((a) => a.row.includes('Colorín'))
   expect(mine?.bg).toBeTruthy()
