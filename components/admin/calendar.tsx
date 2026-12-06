@@ -79,17 +79,18 @@ const STATE_PILL: Record<BlockState, string> = {
 
 function StateDot({ state }: { state: BlockState }) {
   const cls = STATE_DOT[state]
-  return cls ? <span aria-hidden className={cn('mr-1 inline-block h-2 w-2 rounded-full align-[1px] ring-1 ring-white/80', cls)} /> : null
+  return cls ? <span aria-hidden className={cn('mr-1 inline-block h-2 w-2 rounded-full align-[1px] ring-2 ring-white', cls)} /> : null
 }
 
 /**
  * Color del bloque: el del alumno (un grupo va en gris). La cancelada se apaga y
- * la que está sin finalizar lleva borde discontinuo ámbar, porque pide acción.
+ * la que está sin finalizar lleva un contorno discontinuo ámbar por fuera del
+ * bloque (se ve sobre cualquier color), porque pide acción.
  */
 function itemClass(l: CalItem, state: BlockState) {
   if (state === 'cancelled') return 'bg-zinc-100 border-zinc-200 text-zinc-500 line-through'
   const base = l.members ? 'bg-slate-200 border-slate-300 text-slate-900' : studentBlockClass(l.student)
-  return cn(base, state === 'unfinished' && 'border-dashed border-amber-500')
+  return cn(base, state === 'unfinished' && 'outline-dashed outline-2 outline-offset-1 outline-amber-500')
 }
 
 /** Un bloque del calendario: una clase o, si es en grupo, las de todos sus alumnos. */

@@ -1,6 +1,6 @@
 'use server'
 
-import { STUDENT_COLORS } from '@/lib/admin/student-colors'
+import { STUDENT_COLORS, pickStudentColor } from '@/lib/admin/student-colors'
 import { z } from 'zod'
 import { normalizePhone } from '@/lib/admin/whatsapp'
 import { createSeries } from '@/lib/admin/series'
@@ -33,7 +33,7 @@ const studentSchema = z.object({
     .transform((v) => (v ? v.toLowerCase() : null))
     .refine((v) => v === null || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v), 'Email no válido'),
   level: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).optional().nullable(),
-  /** Color en el calendario; null = automático. */
+  /** Color en el calendario; null = automático (se le reparte el menos usado). */
   color: z.enum(STUDENT_COLORS).optional().nullable(),
   goals: optionalText(2000),
   defaultPriceCents: cents,
@@ -76,6 +76,17 @@ export async function saveStudentAction(input: z.input<typeof studentSchema>): P
       return { ok: false, error: 'Indica el importe de la mensualidad.' }
     }
 
+    // Color automático: el menos usado entre los demás alumnos que no están
+    // archivados, para que no se repitan mientras haya colores libres.
+    let color = d.color
+    if (color === null || (color === undefined && !d.id)) {
+      let q = ctx.supabase.from('students').select('id, color').eq('workspace_id', ctx.workspaceId).neq('status', 'archived')
+      if (d.id) q = q.neq('id', d.id)
+      const { data: others, error: othersError } = await q
+      if (othersError) return fail(othersError)
+      color = pickStudentColor(others ?? [])
+    }
+
     const row = {
       first_name: d.firstName,
       last_name: d.lastName,
@@ -92,7 +103,7 @@ export async function saveStudentAction(input: z.input<typeof studentSchema>): P
       private_notes: d.privateNotes,
       payer_name: d.payerName,
       payer_phone: payerPhone,
-      ...(d.color !== undefined ? { color: d.color } : {}),
+      ...(color !== undefined ? { color } : {}),
       ...(ctx.seesAll && d.teacherId !== undefined ? { teacher_id: d.teacherId } : {}),
     }
 
