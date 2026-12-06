@@ -91,8 +91,11 @@ begin
   v_monday := v_today - (extract(isodow from v_today)::integer - 1);
   perform set_config('request.jwt.claims', json_build_object('sub', v_user::text, 'role', 'authenticated')::text, true);
 
+  -- La de Ana empieza una semana antes: así siempre hay dos clases suyas de 18:00 ya
+  -- pasadas y sin finalizar, sea el día que sea (las pruebas de efectivo y recobro
+  -- finalizan una cada una; empezando este lunes, a principio de semana no habría).
   insert into public.recurrence_rules (workspace_id, student_id, weekdays, local_time, duration_min, price_cents, starts_on)
-  values (v_ws, v_ana, array[1,3]::smallint[], '18:00', 60, 2000, v_monday) returning id into v_rule;
+  values (v_ws, v_ana, array[1,3]::smallint[], '18:00', 60, 2000, v_monday - 7) returning id into v_rule;
   perform public.generate_series_lessons(v_rule, v_today + 56);
 
   insert into public.recurrence_rules (workspace_id, student_id, weekdays, local_time, duration_min, price_cents, starts_on)
