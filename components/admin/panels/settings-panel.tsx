@@ -7,6 +7,7 @@ import { GeneralSettingsForm, PackagesEditor, TemplateEditor, TemplateVariablesH
 import { PanelSheet } from '@/components/admin/panel-sheet'
 import { Section } from '@/components/admin/ui'
 import { Button } from '@/components/ui/button'
+import { CashCollectorForm } from '@/components/admin/cash-collector'
 import { VideoSettings } from '@/components/admin/video-settings'
 import { MfaSettings } from '@/components/admin/mfa-settings'
 import { loadMfaRequired } from '@/lib/admin/mfa'
@@ -41,6 +42,9 @@ export async function SettingsPanel({ ctx, flash }: { ctx: AdminContext; flash: 
             timezone={ctx.timezone}
             flash={flash}
           />
+        </Section>
+        <Section title='Efectivo que recoge otra persona' className='mt-2'>
+          <CashCollectorForm name={ctx.settings.cash_collector_name} phone={ctx.settings.cash_collector_phone} />
         </Section>
         <Section title='Vacaciones y días no laborables' className='mt-2'>
           <TimeOffEditor items={timeOff.data ?? []} />

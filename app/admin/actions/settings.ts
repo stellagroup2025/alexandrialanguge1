@@ -3,7 +3,8 @@
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
-import { dayRangeUtc, addDays } from '@/lib/admin/dates'
+import { dayRangeUtc, addDays, todayIso } from '@/lib/admin/dates'
+import { normalizePhone } from '@/lib/admin/whatsapp'
 import { cents, duration, fail, isoDate, managerOnly, optionalText, optionalUrl, runAction, uuid } from './shared'
 
 export async function saveSettingsAction(input: {
@@ -192,4 +193,34 @@ export async function signOutAction() {
   const supabase = await createClient()
   await supabase.auth.signOut()
   redirect('/admin/login')
+}
+
+/** Quién recoge el efectivo (p. ej. otra persona del centro). Vacío = nadie. */
+export async function saveCashCollectorAction(input: { name: string; phone: string }) {
+  const schema = z.object({ name: z.string().trim().max(80), phone: z.string().trim().max(30) })
+  return runAction(schema, input, async (ctx, d) => {
+    const denied = managerOnly(ctx)
+    if (denied) return denied
+    const phone = d.phone ? normalizePhone(d.phone, ctx.settings.default_country_code) : null
+    if (d.phone && !phone) return { ok: false as const, error: 'El teléfono no es válido.' }
+    if (phone && !d.name) return { ok: false as const, error: 'Indica también su nombre.' }
+    const { error } = await ctx.supabase
+      .from('settings')
+      .update({ cash_collector_name: d.name || null, cash_collector_phone: phone })
+      .eq('workspace_id', ctx.workspaceId)
+    return error ? fail(error) : { ok: true }
+  })
+}
+
+/** «Ya lo he enviado» del resumen mensual de efectivo: quita el aviso del calendario. */
+export async function markCashSummarySentAction() {
+  return runAction(z.object({}), {}, async (ctx) => {
+    const denied = managerOnly(ctx)
+    if (denied) return denied
+    const { error } = await ctx.supabase
+      .from('settings')
+      .update({ cash_summary_sent_on: todayIso(ctx.timezone) })
+      .eq('workspace_id', ctx.workspaceId)
+    return error ? fail(error) : { ok: true }
+  })
 }

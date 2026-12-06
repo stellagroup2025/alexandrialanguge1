@@ -930,6 +930,9 @@ export type Database = {
             | Database["public"]["Enums"]["video_provider"]
             | null
           business_name: string
+          cash_collector_name: string | null
+          cash_collector_phone: string | null
+          cash_summary_sent_on: string | null
           default_country_code: string
           default_duration_min: number
           default_meeting_url: string | null
@@ -944,6 +947,9 @@ export type Database = {
             | Database["public"]["Enums"]["video_provider"]
             | null
           business_name?: string
+          cash_collector_name?: string | null
+          cash_collector_phone?: string | null
+          cash_summary_sent_on?: string | null
           default_country_code?: string
           default_duration_min?: number
           default_meeting_url?: string | null
@@ -958,6 +964,9 @@ export type Database = {
             | Database["public"]["Enums"]["video_provider"]
             | null
           business_name?: string
+          cash_collector_name?: string | null
+          cash_collector_phone?: string | null
+          cash_summary_sent_on?: string | null
           default_country_code?: string
           default_duration_min?: number
           default_meeting_url?: string | null
