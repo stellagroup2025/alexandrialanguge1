@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus, User } from 'lucide-react'
+import * as PopoverPrimitive from '@radix-ui/react-popover'
+import { ChevronLeft, ChevronRight, Plus, User, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
@@ -22,7 +23,7 @@ import {
 import { lessonPaymentState, lessonStatusState } from '@/lib/admin/lesson-logic'
 import { formatCents } from '@/lib/admin/money'
 import { studentName } from '@/lib/admin/labels'
-import { studentCalendarClass } from './student-color'
+import { StudentDot, studentCalendarClass } from './student-color'
 import type { LessonView } from '@/lib/admin/queries'
 import { interpolate, type T } from '@/lib/i18n/core'
 import { useAdminData } from './admin-data'
@@ -207,7 +208,17 @@ export function Calendar({
   const tz = data.timezone
   const links = usePanelLinks()
   const { t, lang } = useI18n()
-  const [openLessonId, setOpenLessonId] = useState<string | null>(null)
+  // Clase abierta. En ordenador, como en Google Calendar, la tarjeta sale pegada al
+  // bloque que se ha pulsado (`anchor`); en móvil, en una hoja desde abajo.
+  const [opened, setOpened] = useState<{ id: string; anchor: HTMLElement | null } | null>(null)
+  const openLessonId = opened?.id ?? null
+  const closedAt = useRef(0)
+  const openAt = (id: string, el?: HTMLElement | null) =>
+    setOpened({ id, anchor: el && window.matchMedia('(min-width: 768px)').matches ? el : null })
+  const closeLesson = () => {
+    closedAt.current = Date.now()
+    setOpened(null)
+  }
   const [slot, setSlot] = useState<{ date: string; time: string } | null>(null)
   const [newStudentSlot, setNewStudentSlot] = useState<{ date: string; time: string } | null>(null)
 
@@ -247,8 +258,10 @@ export function Calendar({
       startHour={startHour}
       endHour={endHour}
       offOn={offOn}
-      onOpen={setOpenLessonId}
-      onSlot={(date, time) => setSlot({ date, time })}
+      onOpen={openAt}
+      openId={openLessonId}
+      // El clic que cierra la tarjeta no crea además una clase en el hueco.
+      onSlot={(date, time) => Date.now() - closedAt.current > 400 && setSlot({ date, time })}
     />
   )
 
@@ -272,7 +285,7 @@ export function Calendar({
       <Toolbar view={view} day={day} today={today} onNew={newLesson} />
 
       {view === 'mes' ? (
-        <MonthGrid day={day} today={today} byDay={byDay} offOn={offOn} tz={tz} />
+        <MonthGrid day={day} today={today} byDay={byDay} offOn={offOn} tz={tz} onOpen={openAt} openId={openLessonId} />
       ) : view === 'dia' ? (
         <>
           <WeekStrip days={weekDays} day={day} today={today} byDay={byDay} view='dia' />
@@ -282,7 +295,7 @@ export function Calendar({
         <>
           <div className='hidden md:block'>{grid(weekDays)}</div>
           <div className='md:hidden'>
-            <WeekList days={weekDays} today={today} byDay={byDay} offOn={offOn} tz={tz} onOpen={setOpenLessonId} />
+            <WeekList days={weekDays} today={today} byDay={byDay} offOn={offOn} tz={tz} onOpen={openAt} />
           </div>
         </>
       ) : (
@@ -298,26 +311,63 @@ export function Calendar({
 
       <p className='mt-2 text-xs text-muted-foreground'>{t('Toca una clase para gestionarla o un hueco libre para crear una.')}</p>
 
-      {openLesson && (
-        <Sheet
-          open
-          onOpenChange={(o) => !o && setOpenLessonId(null)}
-          title={`${formatDayLong(zonedParts(openLesson.starts_at, tz).date, lang)} · ${formatTime(openLesson.starts_at, tz)}`}
-        >
-          {openLesson.members ? (
-            <GroupCard members={openLesson.members} />
-          ) : (
-            <>
-              <LessonCard lesson={openLesson} />
-              <Button asChild variant='ghost' className='h-11 rounded-full w-full'>
-                <Link href={links.student(openLesson.student.id)} scroll={false} onClick={() => setOpenLessonId(null)}>
-                  <User aria-hidden /> {t('Ver todo sobre {name}', { name: openLesson.student.first_name })}
-                </Link>
-              </Button>
-            </>
-          )}
-        </Sheet>
-      )}
+      {openLesson &&
+        (() => {
+          const title = `${formatDayLong(zonedParts(openLesson.starts_at, tz).date, lang)} · ${formatTime(openLesson.starts_at, tz)}`
+          const body = (bare: boolean) =>
+            openLesson.members ? (
+              <GroupCard members={openLesson.members} />
+            ) : (
+              <>
+                <LessonCard lesson={openLesson} bare={bare} />
+                <Button asChild variant='ghost' className='h-11 rounded-full w-full'>
+                  <Link href={links.student(openLesson.student.id)} scroll={false} onClick={closeLesson}>
+                    <User aria-hidden /> {t('Ver todo sobre {name}', { name: openLesson.student.first_name })}
+                  </Link>
+                </Button>
+              </>
+            )
+          const anchor = opened?.anchor
+          if (!anchor?.isConnected) {
+            return (
+              <Sheet open onOpenChange={(o) => !o && closeLesson()} title={title}>
+                {body(false)}
+              </Sheet>
+            )
+          }
+          return (
+            <PopoverPrimitive.Root open onOpenChange={(o) => !o && closeLesson()}>
+              <PopoverPrimitive.Anchor virtualRef={{ current: anchor }} />
+              <PopoverPrimitive.Portal>
+                <PopoverPrimitive.Content
+                  side='right'
+                  align='start'
+                  sideOffset={8}
+                  collisionPadding={12}
+                  aria-label={title}
+                  // Lo que se abre desde la tarjeta (finalizar, menú, mensaje…) no la cierra.
+                  onInteractOutside={(e) => {
+                    const el = e.target as HTMLElement | null
+                    if (el?.closest('[role="dialog"],[role="menu"],[data-sonner-toaster]')) e.preventDefault()
+                  }}
+                  className='z-50 w-[26rem] max-w-[calc(100vw-1.5rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-2xl border bg-white p-4 shadow-xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95'
+                >
+                  <div className='mb-3 flex items-center gap-2'>
+                    {!openLesson.members && <StudentDot student={openLesson.student} className='h-3 w-3 rounded-[4px]' />}
+                    <p className='min-w-0 flex-1 truncate text-sm font-medium first-letter:uppercase'>{title}</p>
+                    <PopoverPrimitive.Close
+                      aria-label={t('Cerrar')}
+                      className='-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground'
+                    >
+                      <X className='h-4 w-4' aria-hidden />
+                    </PopoverPrimitive.Close>
+                  </div>
+                  <div className='space-y-2'>{body(true)}</div>
+                </PopoverPrimitive.Content>
+              </PopoverPrimitive.Portal>
+            </PopoverPrimitive.Root>
+          )
+        })()}
 
       {slot && (
         <LessonFormDialog
@@ -570,6 +620,7 @@ function TimeGrid({
   endHour,
   offOn,
   onOpen,
+  openId,
   onSlot,
 }: {
   days: string[]
@@ -579,7 +630,8 @@ function TimeGrid({
   startHour: number
   endHour: number
   offOn: (d: string) => TimeOff | undefined
-  onOpen: (id: string) => void
+  onOpen: (id: string, el?: HTMLElement | null) => void
+  openId?: string | null
   onSlot: (date: string, time: string) => void
 }) {
   const hours = Array.from({ length: endHour - startHour }, (_, i) => startHour + i)
@@ -651,6 +703,7 @@ function TimeGrid({
           return (
             <div
               key={d}
+              data-day={d}
               className={cn('relative border-l cursor-pointer', offOn(d) && 'bg-sky-50/60', d === today && multi && 'bg-primary/[0.03]')}
               style={{
                 height,
@@ -680,12 +733,15 @@ function TimeGrid({
                     data-first-lesson={idx === 0 ? '' : undefined}
                     onClick={(e) => {
                       e.stopPropagation()
-                      onOpen(l.id)
+                      onOpen(l.id, e.currentTarget)
                     }}
                     aria-label={`${itemName(l, true, t)}, ${time}, ${look.label}`}
+                    aria-haspopup='dialog'
+                    aria-expanded={l.id === openId}
                     className={cn(
-                      'absolute z-10 overflow-hidden rounded-md border px-2 py-1 text-left text-xs leading-tight hover:brightness-95 hover:shadow focus-visible:ring-2 focus-visible:ring-primary',
+                      'absolute z-10 overflow-hidden rounded-md border px-2 py-1 text-left text-xs leading-tight transition-shadow hover:brightness-95 hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary',
                       itemClass(l, look.state),
+                      l.id === openId && 'z-20 shadow-lg brightness-95',
                     )}
                     style={{
                       top: (start - startHour * 60) * PX_PER_MIN + 1,
@@ -785,12 +841,16 @@ function MonthGrid({
   byDay,
   offOn,
   tz,
+  onOpen,
+  openId,
 }: {
   day: string
   today: string
   byDay: Map<string, CalItem[]>
   offOn: (d: string) => TimeOff | undefined
   tz: string
+  onOpen: (id: string, el?: HTMLElement | null) => void
+  openId?: string | null
 }) {
   const links = usePanelLinks()
   const { t, lang } = useI18n()
@@ -811,18 +871,22 @@ function MonthGrid({
           const ls = (byDay.get(d) ?? []).filter((l) => l.status !== 'cancelled')
           const pending = ls.filter((l) => ['pending', 'unfinished'].includes(itemLook(l, t).state)).length
           return (
-            <Link
+            <div
               key={d}
-              href={links.calendar({ v: 'dia', d })}
-              scroll={false}
-              aria-label={`${t('{day}: {n} clases', { day: formatDayLong(d, lang), n: ls.length })}${pending ? t(', {n} pendientes', { n: pending }) : ''}`}
               className={cn(
-                'rounded-lg border p-1.5 min-h-[56px] sm:min-h-[88px] text-xs hover:border-primary/50',
+                'relative rounded-lg border p-1.5 min-h-[56px] sm:min-h-[88px] text-xs hover:border-primary/50',
                 d.startsWith(month) ? 'bg-white' : 'bg-transparent opacity-50',
                 d === today && 'border-primary ring-1 ring-primary',
                 offOn(d) && 'bg-sky-50',
               )}
             >
+              {/* Toda la casilla lleva al día; las clases, encima, abren su tarjeta. */}
+              <Link
+                href={links.calendar({ v: 'dia', d })}
+                scroll={false}
+                aria-label={`${t('{day}: {n} clases', { day: formatDayLong(d, lang), n: ls.length })}${pending ? t(', {n} pendientes', { n: pending }) : ''}`}
+                className='absolute inset-0 rounded-lg'
+              />
               <span className='font-semibold'>{Number(d.slice(8))}</span>
               {ls.length > 0 && (
                 <>
@@ -833,11 +897,25 @@ function MonthGrid({
                   </p>
                   <ul className='mt-1 hidden space-y-0.5 sm:block'>
                     {ls.slice(0, 3).map((l) => {
-                      const state = itemLook(l, t).state
+                      const look = itemLook(l, t)
+                      const time = formatTime(l.starts_at, tz)
                       return (
-                        <li key={l.id} className={cn('truncate rounded border px-1 tabular', itemClass(l, state))}>
-                          <StateDot state={state} />
-                          {formatTime(l.starts_at, tz)} {itemName(l, false, t)}
+                        <li key={l.id}>
+                          <button
+                            type='button'
+                            onClick={(e) => onOpen(l.id, e.currentTarget)}
+                            aria-label={`${itemName(l, true, t)}, ${time}, ${look.label}`}
+                            aria-haspopup='dialog'
+                            aria-expanded={l.id === openId}
+                            className={cn(
+                              'relative block w-full truncate rounded border px-1 text-left tabular transition-shadow hover:brightness-95 hover:shadow focus-visible:ring-2 focus-visible:ring-primary',
+                              itemClass(l, look.state),
+                              l.id === openId && 'shadow-md brightness-95',
+                            )}
+                          >
+                            <StateDot state={look.state} />
+                            {time} {itemName(l, false, t)}
+                          </button>
                         </li>
                       )
                     })}
@@ -845,7 +923,7 @@ function MonthGrid({
                   </ul>
                 </>
               )}
-            </Link>
+            </div>
           )
         })}
       </div>
