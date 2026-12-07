@@ -41,11 +41,14 @@ chocar con otros proyectos. Instalar con npm (`.npmrc` tiene `legacy-peer-deps`)
 - Las páginas no pueden exportar nada más que lo que permite Next (default, `metadata`, etc.).
 - No ocultar errores: devolver `{ ok: false, error }` con un mensaje en español (`lib/admin/errors.ts`).
 - Estados con texto + color (verde hecho, ámbar pendiente, rojo error, gris secundario).
-- Nada de `service_role` en la app, salvo `lib/supabase/admin.ts` para Zoom/Meet (webhook y tokens
-  cifrados), filtrando siempre por un `workspace_id` ya verificado. Nada de datos sensibles en
+- Nada de `service_role` en la app, salvo `lib/supabase/admin.ts` para Zoom/Meet y Google Calendar
+  (webhook, tokens cifrados y copia de clases), filtrando siempre por un `workspace_id` ya verificado. Nada de datos sensibles en
   `localStorage`. Sin service worker.
 - Zoom/Meet (`lib/integrations`): sin variables de entorno quedan "sin configurar" y el panel
   funciona igual. La asistencia sólo informa: nunca finaliza ni cobra. Ver `docs/INTEGRATIONS.md`.
+- Google Calendar: sólo del panel a Google (calendario «Clases», permiso `calendar.app.created`).
+  Un trigger marca `calendar_sync_state` al cambiar lo que se ve en Google: si una columna nueva de
+  `lessons`/`students` sale en el evento, añadirla a esos triggers.
 - WhatsApp sólo por `wa.me`; "abierto" no es "enviado".
 - Verificación en dos pasos: la exige `private.is_member` en la base de datos (aal2). No crear
   accesos a datos que no pasen por `is_member`/RLS. En el panel sólo es obligatoria para la cuenta

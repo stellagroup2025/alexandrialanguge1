@@ -76,8 +76,9 @@ Ajustes → Cuenta (ver «Equipo y roles» en `SECURITY.md`).
 | --- | --- |
 | Supabase (Postgres + Auth + RLS) | Pedido en el encargo; transacciones reales y seguridad en la base de datos |
 | Server Actions en vez de rutas API | Menos código, validación y autorización en el servidor, sin exponer claves |
-| Sin `service_role` en la app (con una excepción) | La app usa la clave pública y la sesión del usuario. Excepción: `lib/supabase/admin.ts` (`server-only`) sólo para Zoom/Meet: el webhook de Zoom, que llega sin sesión, y los tokens cifrados. También la usa `scripts/create-admin.mjs` en local |
+| Sin `service_role` en la app (con una excepción) | La app usa la clave pública y la sesión del usuario. Excepción: `lib/supabase/admin.ts` (`server-only`) sólo para Zoom/Meet y Google Calendar: el webhook de Zoom, que llega sin sesión, los tokens cifrados y la copia de clases a Google. También la usa `scripts/create-admin.mjs` en local |
 | Videollamadas por proveedor | `lib/integrations/*`: módulos puros (`config`, `crypto`, `zoom`, `google`, `attendance`, probados con Vitest) y de servidor (`store`, `service`). Rutas `app/admin/integraciones/[provider]/{conectar,callback}` y `app/api/integraciones/zoom/webhook` |
+| Copia a Google Calendar | `lib/integrations/google-calendar.ts` (puro: eventos, plan de cambios, API) y `calendar-sync.ts` (servidor). Triggers marcan `calendar_sync_state`; se copia con `after()` tras cada acción y al abrir el calendario. Rutas `app/admin/integraciones/calendario/{conectar,callback}` |
 | Clases recurrentes materializadas | Cada clase es una fila editable; la serie genera filas hasta un horizonte (84 días) de forma idempotente (`unique(series_id, original_start)`) |
 | Horas locales + zona horaria | Las series guardan hora local y `Europe/Madrid`; Postgres convierte a UTC día a día, así el cambio de hora no mueve las clases |
 | Utilidades de fecha propias (`Intl`) | Sin dependencia nueva; `date-fns` 4 ya está, pero la conversión de zonas necesita `Intl` |

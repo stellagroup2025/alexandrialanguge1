@@ -1,7 +1,10 @@
 # Despliegue
 
-> **No se ha desplegado nada.** Ni se ha creado ningún proyecto de Supabase en la nube ni se ha
-> tocado Vercel. Estos pasos los debe autorizar y ejecutar la propietaria.
+> **Estado:** la web y el panel (`/admin`) están en producción en
+> `https://www.alexandrialanguage.com`, desplegados por Vercel desde `main` (commits «Publicar: …»,
+> fusión de `feature/panel-admin`), con su propio proyecto de Supabase en la nube. Cada despliegue
+> lo autoriza la propietaria. **Si hay migraciones nuevas, aplicarlas antes de publicar el código**
+> (paso 1 de abajo): el código nuevo cuenta con ellas.
 
 ## Qué hace falta
 
@@ -10,9 +13,10 @@
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (clave publicable)
    - `NEXT_PUBLIC_SITE_URL` (p. ej. `https://www.alexandrialanguage.com`)
-3. **Sólo si se usan Zoom o Google Meet** (ver `INTEGRATIONS.md`), además, sólo en el servidor
+3. **Sólo si se usan Zoom, Google Meet o Google Calendar** (ver `INTEGRATIONS.md`), además, sólo en el servidor
    (nunca con prefijo `NEXT_PUBLIC_`):
-   - `SUPABASE_SERVICE_ROLE_KEY` — la usan únicamente el webhook de Zoom y el guardado de tokens.
+   - `SUPABASE_SERVICE_ROLE_KEY` — la usan únicamente el webhook de Zoom, el guardado de tokens y la
+     copia a Google Calendar.
    - `VIDEO_TOKEN_KEY` — cifra los tokens de Zoom/Google. Generarla con
      `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
      Si se cambia, los tokens guardados dejan de servir y hay que volver a conectar.

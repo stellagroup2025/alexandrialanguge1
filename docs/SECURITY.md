@@ -66,7 +66,7 @@ usuario anónimo sin acceso.
 | Clave | Dónde | Exposición |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | App (navegador y servidor) | Públicas por diseño; la seguridad la da RLS |
-| `SUPABASE_SERVICE_ROLE_KEY` | `scripts/create-admin.mjs` y, **sólo si se usan Zoom/Meet**, el servidor (Vercel) | **Nunca** en el navegador, en Git ni con prefijo `NEXT_PUBLIC_`. En la app sólo la usa `lib/supabase/admin.ts` (`server-only`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | `scripts/create-admin.mjs` y, **sólo si se usan Zoom/Meet/Google Calendar**, el servidor (Vercel) | **Nunca** en el navegador, en Git ni con prefijo `NEXT_PUBLIC_`. En la app sólo la usa `lib/supabase/admin.ts` (`server-only`) |
 | `VIDEO_TOKEN_KEY` | Servidor | Cifra los tokens OAuth de Zoom/Google (AES-256-GCM) |
 | `ADMIN_MFA` | Servidor | **No ponerla en producción** (= obligatoria para la cuenta maestra). `opcional` sólo en local |
 | `ZOOM_*`, `GOOGLE_*` | Servidor | Secretos de las apps OAuth de la profesora; el del webhook verifica la firma de Zoom |
@@ -89,6 +89,22 @@ usuario anónimo sin acceso.
   Hay que **informar a los alumnos** de que se registra la conexión a la clase y decidir cuánto
   tiempo se conserva (hoy no se borra sola; ver `ROADMAP.md`).
 
+## Google Calendar
+
+- Mismo esquema que las videollamadas: tokens cifrados (`calendar_credentials`, RLS sin políticas),
+  OAuth con `state`, `service_role` sólo en el servidor y filtrando por un `workspace_id` ya
+  verificado. Cada persona sólo conecta, cambia o desconecta **su** Google.
+- **Permiso mínimo** (`calendar.app.created`): el panel sólo puede tocar el calendario «Clases» que
+  crea; no lee la agenda de la profesora.
+- **Qué sale hacia Google**: nombre y apellidos del alumno, hora, tipo de clase y enlace de
+  videollamada. Nunca notas, importes, teléfono ni email. Va al Google de la profesora de ese
+  alumno o al calendario principal (cuenta maestra/gerencia): un profesor nunca recibe clases de
+  alumnos que no son suyos.
+- `calendar_events` y `calendar_sync_state` no guardan datos personales (claves, ids, fechas y una
+  huella). `calendar_connections` guarda el email de la cuenta de Google del miembro; cada uno ve la
+  suya y la gerencia, todas.
+- Al borrar los datos personales de un alumno se borran de Google los eventos de sus clases.
+
 ## Cifrado: qué está cifrado y qué no
 
 | Qué | Cómo |
@@ -96,7 +112,7 @@ usuario anónimo sin acceso.
 | Todo lo que viaja (navegador ↔ Vercel ↔ Supabase, Zoom, Google) | HTTPS (TLS) |
 | Base de datos y copias de seguridad en Supabase | Cifrado en disco del proveedor (AES-256) |
 | Contraseñas | Hash (bcrypt) en Supabase Auth; nadie puede leerlas |
-| Tokens de Zoom/Google | Cifrados además por la app (AES-256-GCM, `VIDEO_TOKEN_KEY`) |
+| Tokens de Zoom/Google (Meet y Calendar) | Cifrados además por la app (AES-256-GCM, `VIDEO_TOKEN_KEY`) |
 | Tokens de confirmación (preparados) | Sólo se guarda su hash |
 | Datos de alumnos (nombre, teléfono, notas, pagos) | **No cifrados campo a campo**, a propósito: el panel tiene que leerlos para mostrarlos y la clave estaría en el mismo servidor. Los protege el acceso: sesión + verificación en dos pasos + RLS |
 

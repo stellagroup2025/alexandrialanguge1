@@ -58,8 +58,68 @@ Alumnos → «Importar de Google Calendar» (`?panel=importar`). La profesora ex
 - Los alumnos nuevos pagan por clase al precio indicado y, si importa la gerente, quedan a su
   nombre (la cuenta maestra elige profesor/a).
 
-Después, **manda el panel**: las clases se crean y mueven aquí. **Pendiente**: que el panel las
-copie en Google Calendar (API de Google Calendar con el mismo proyecto de Google que Meet).
+Después, **manda el panel**: las clases se crean y mueven aquí, y el panel las copia en Google
+Calendar (siguiente apartado).
+
+## Google Calendar: copiar las clases (preparada; falta conectar la cuenta)
+
+La profesora crea, mueve o cancela clases en el panel y aparecen solas en su Google Calendar (móvil,
+reloj, ordenador) con un aviso antes de cada una. Usa el mismo proyecto de Google que Meet.
+
+- **Un calendario aparte, «Clases»**, que el panel crea en su Google. Permiso
+  `calendar.app.created`: el panel sólo puede tocar los calendarios que crea él; no ve ni cambia el
+  resto de su agenda. Desconectar borra ese calendario (es una copia) y retira el permiso.
+- **Sólo del panel a Google.** Lo que se cambie en Google no vuelve al panel (y si se cambia un
+  evento copiado, la siguiente copia lo deja como en el panel).
+- **De hoy en adelante** (unos 6 meses). Lo pasado no se toca. Las canceladas se quitan de Google;
+  una clase de grupo es un solo evento («Clase de grupo · Ana, Luis y Marta»).
+- **Qué lleva cada evento**: «Clase · Nombre Apellidos» (y el tipo si no es «Individual»), la hora,
+  el enlace de videollamada y un enlace al día en el panel. **Ni notas privadas ni importes.** Los
+  alumnos no reciben invitaciones ni correos de Google.
+- **Aviso**: cada persona elige en Ajustes → Google Calendar cuántos minutos antes (o sin aviso); se
+  aplica a todas sus clases copiadas.
+- **Cada miembro del equipo conecta su Google.** Las clases de un alumno van al Google de su
+  profesor/a (`students.teacher_id`); si no lo ha conectado (o no tiene), al **calendario
+  principal**: el de la primera cuenta maestra o gerente que lo conectó. A un profesor nunca le
+  llegan clases de alumnos que no son suyos.
+
+Cómo funciona por dentro (`lib/integrations/google-calendar.ts`, puro y probado; `calendar-sync.ts`,
+servidor):
+
+- Unos triggers en `lessons`, `students` y `settings` marcan la academia como «pendiente de copiar»
+  (`calendar_sync_state`) cuando cambia algo que se ve en Google (hora, estado, alumno, grupo, tipo,
+  enlace, nombre, profesor). Así se cubren todos los caminos: acciones, horarios fijos, importación.
+- Después de cada acción y al abrir el calendario (con `after()`, sin hacer esperar), el servidor
+  compara las clases con lo copiado (`calendar_events`: clave, id del evento y una huella del
+  contenido, sin datos personales) y sólo llama a Google para lo que cambió. Sin cambios, repasa
+  cada 30 minutos. Una sola copia a la vez por academia; si se pasa de tiempo, sigue en la próxima.
+- Cada evento tiene un id fijo derivado de la clase: repetir una copia nunca duplica eventos.
+- Si borran el calendario «Clases» en Google, se crea otro y se vuelve a copiar. Si el permiso
+  caduca, aparece «Google Calendar: necesita reconectar» en el calendario de esa persona.
+- Al borrar los datos personales de un alumno se quitan de Google todos los eventos de sus clases.
+
+### Conectar Google Calendar (una vez por persona)
+
+En el proyecto de Google Cloud de Meet (ver más abajo; si aún no existe, crearlo igual):
+
+1. *APIs y servicios* → *Biblioteca* → activar **Google Calendar API**.
+2. *Pantalla de consentimiento de OAuth* → añadir el permiso
+   `https://www.googleapis.com/auth/calendar.app.created`.
+3. *Credenciales* → el mismo *ID de cliente de OAuth* → añadir la URI de redirección
+   `https://<dominio>/admin/integraciones/calendario/callback` (y, para probar en local,
+   `http://localhost:3000/admin/integraciones/calendario/callback`).
+4. Variables: las mismas que Meet (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `VIDEO_TOKEN_KEY`,
+   `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL`).
+5. En el panel: Ajustes → **Google Calendar** → **Conectar Google Calendar** → en Google, **marcar la
+   casilla de Google Calendar** y aceptar.
+
+Coste: la API de Google Calendar es gratuita (con límites de uso muy por encima de lo que usa el
+panel) y el proyecto no necesita cuenta de facturación. Igual que con Meet, hay que pasar la app a
+*En producción* para que el permiso no caduque cada 7 días.
+
+**Comprobación final con la cuenta real**: conectar, ver que aparece el calendario «Clases» con las
+próximas clases; mover una clase en el panel y comprobar que se mueve en Google (en segundos);
+cancelarla y ver que desaparece; cambiar el aviso y comprobar la notificación en el móvil.
 
 ## Videollamada: Zoom y Google Meet (preparada; falta conectar la cuenta de la profesora)
 
@@ -198,5 +258,5 @@ Alumnos → «Contactos de la web». **No envía avisos por email**: haría falt
 | --- | --- |
 | Enlaces de confirmación `/confirmar/[token]` | Tabla `confirmation_tokens` (sólo hash del token). Falta la ruta pública y el envío |
 | Portal de alumnos `/alumnos` y reservas `/reservar` | No creadas para no añadir URLs públicas sin contenido. Ver `ROADMAP.md` |
-| Google Calendar / ICS | No implementado |
+| Exportar a ICS | No implementado (Google Calendar ya se copia; ver arriba) |
 | Microsoft Teams | No implementado (mismo esquema que Zoom/Meet si hiciera falta) |

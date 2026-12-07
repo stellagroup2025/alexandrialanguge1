@@ -75,6 +75,159 @@ export type Database = {
           },
         ]
       }
+      calendar_connections: {
+        Row: {
+          account_email: string | null
+          account_id: string | null
+          calendar_id: string | null
+          connected_at: string
+          last_error: string | null
+          last_sync_at: string | null
+          reminder_min: number | null
+          sync_error: string | null
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          account_email?: string | null
+          account_id?: string | null
+          calendar_id?: string | null
+          connected_at?: string
+          last_error?: string | null
+          last_sync_at?: string | null
+          reminder_min?: number | null
+          sync_error?: string | null
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          account_email?: string | null
+          account_id?: string | null
+          calendar_id?: string | null
+          connected_at?: string
+          last_error?: string | null
+          last_sync_at?: string | null
+          reminder_min?: number | null
+          sync_error?: string | null
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_connections_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calendar_credentials: {
+        Row: {
+          token_ciphertext: string
+          updated_at: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          token_ciphertext: string
+          updated_at?: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          token_ciphertext?: string
+          updated_at?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_credentials_workspace_id_user_id_fkey"
+            columns: ["workspace_id", "user_id"]
+            isOneToOne: true
+            referencedRelation: "calendar_connections"
+            referencedColumns: ["workspace_id", "user_id"]
+          },
+        ]
+      }
+      calendar_events: {
+        Row: {
+          body_hash: string
+          event_key: string
+          google_event_id: string
+          lesson_ids: string[]
+          starts_at: string
+          synced_at: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          body_hash: string
+          event_key: string
+          google_event_id: string
+          lesson_ids: string[]
+          starts_at: string
+          synced_at?: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          body_hash?: string
+          event_key?: string
+          google_event_id?: string
+          lesson_ids?: string[]
+          starts_at?: string
+          synced_at?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_events_workspace_id_user_id_fkey"
+            columns: ["workspace_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "calendar_connections"
+            referencedColumns: ["workspace_id", "user_id"]
+          },
+        ]
+      }
+      calendar_sync_state: {
+        Row: {
+          dirty_at: string | null
+          last_run_at: string | null
+          running_until: string | null
+          workspace_id: string
+        }
+        Insert: {
+          dirty_at?: string | null
+          last_run_at?: string | null
+          running_until?: string | null
+          workspace_id: string
+        }
+        Update: {
+          dirty_at?: string | null
+          last_run_at?: string | null
+          running_until?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_sync_state_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       charges: {
         Row: {
           amount_cents: number

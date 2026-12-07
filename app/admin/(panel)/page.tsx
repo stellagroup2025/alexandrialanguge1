@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { AlertTriangle, CalendarClock, Euro, Inbox, Package, Video, Wallet } from 'lucide-react'
+import { AlertTriangle, CalendarClock, CalendarDays, Euro, Inbox, Package, Video, Wallet } from 'lucide-react'
 import { requireAdmin } from '@/lib/admin/context'
 import { addDays, addMonths, dayRangeUtc, isIsoDate, localRangeUtc, startOfMonth, startOfWeek, todayIso } from '@/lib/admin/dates'
 import { formatCents } from '@/lib/admin/money'
@@ -20,6 +20,7 @@ import { AttendanceSync } from '@/components/admin/video-settings'
 import { TeacherFilter } from '@/components/admin/teacher-filter'
 import { StudentFilter } from '@/components/admin/student-filter'
 import { PROVIDER_LABEL } from '@/lib/integrations/config'
+import { scheduleCalendarSync } from '@/lib/integrations/calendar-sync'
 import { cn } from '@/lib/utils'
 import { getI18n } from '@/lib/i18n/server'
 
@@ -58,7 +59,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const tomorrow = dayRangeUtc(addDays(today, 1), tz)
   const monthRange = localRangeUtc(startOfMonth(today), addMonths(startOfMonth(today), 1), tz)
 
-  const [lessons, timeOff, stale, balances, monthSum, tomorrowLessons, billingStudents, videoConns, newLeads] = await Promise.all([
+  const [lessons, timeOff, stale, balances, monthSum, tomorrowLessons, billingStudents, videoConns, newLeads, myCalendar] = await Promise.all([
     loadLessons(ctx, range.from, range.to, { includeCancelled: true, teacherId: prof ?? undefined, studentIds: al }),
     loadTimeOff(ctx, from, addDays(to, -1)),
     ctx.supabase
@@ -80,7 +81,10 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     ctx.supabase.from('students').select('id, first_name, billing_mode').eq('workspace_id', ctx.workspaceId).eq('status', 'active').in('billing_mode', ['monthly_fixed', 'package']),
     ctx.supabase.from('video_connections').select('provider, last_error').eq('workspace_id', ctx.workspaceId),
     ctx.supabase.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_id', ctx.workspaceId).eq('status', 'new'),
+    ctx.supabase.from('calendar_connections').select('last_error').eq('workspace_id', ctx.workspaceId).eq('user_id', ctx.userId).maybeSingle(),
   ])
+  // Copia a Google Calendar lo pendiente (p. ej. las clases nuevas de los horarios fijos), después de responder.
+  scheduleCalendarSync(ctx.workspaceId)
 
   // Avisos: sólo lo que pide acción. Cada uno abre su panel.
   const staleCount = stale.count ?? 0
@@ -171,6 +175,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             {t('{provider}: necesita reconectar', { provider: PROVIDER_LABEL[c.provider] })}
           </Chip>
         ))}
+        {myCalendar.data?.last_error && (
+          <Chip href={panelHref(sp, 'ajustes', { s: 'calendario' })} tone='danger' icon={CalendarDays}>
+            {t('Google Calendar: necesita reconectar')}
+          </Chip>
+        )}
         {lowPackages.map((s) => (
           <Chip key={s.id} href={studentHref(sp, s.id)} tone='warning' icon={Package}>
             {t('Bono de {name}: {n}', { name: s.first_name, n: remaining.get(s.id) ?? 0 })}
