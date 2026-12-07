@@ -7,12 +7,17 @@ import {
   CalendarClock,
   Check,
   CheckCheck,
+  ChevronRight,
+  CircleDot,
   Copy,
   Euro,
+  ExternalLink,
   Loader2,
   MessageCircle,
   MoreHorizontal,
+  Pencil,
   RotateCcw,
+  StickyNote,
   Trash2,
   User,
   Video,
@@ -51,6 +56,7 @@ import { Field, Sheet, StatusPill } from './ui'
 import { useServerAction } from './use-server-action'
 import { WhatsAppDialog } from './whatsapp-dialog'
 import { usePanelLinks } from './panel-sheet'
+import { studentBlockClass } from './student-color'
 
 const ATTENDANCE_TONE: Record<Attendance['state'], Tone> = { in_call: 'info', connected: 'success', absent: 'warning' }
 
@@ -74,13 +80,15 @@ export function LessonCard({
   lesson,
   highlight,
   compact,
-  bare,
+  variant = 'card',
+  onClose,
 }: {
   lesson: LessonView
   highlight?: boolean
   compact?: boolean
-  /** Sin marco ni relleno propios: va dentro de otra tarjeta (la del calendario). */
-  bare?: boolean
+  /** 'popover': la tarjeta que sale junto a la clase en el calendario (con su botón de cerrar). */
+  variant?: 'card' | 'popover'
+  onClose?: () => void
 }) {
   const data = useAdminData()
   const tz = data.timezone
@@ -158,33 +166,10 @@ export function LessonCard({
     await run(() => deleteLessonAction({ lessonId: lesson.id }), { success: 'Clase eliminada.' })
   }
 
-  return (
-    <article
-      className={cn(
-        bare ? 'bg-white' : 'rounded-xl border bg-white p-3 sm:p-4',
-        highlight && 'ring-2 ring-primary/40 border-primary/40',
-        lesson.status === 'cancelled' && 'opacity-60',
-      )}
-      aria-label={t('Clase de {name} a las {time}', { name: studentName(s), time: formatTime(lesson.starts_at, tz) })}
-    >
-      <div className='flex gap-3'>
-        <div className='w-14 shrink-0 text-center'>
-          <p className='text-lg font-semibold tabular leading-tight'>{formatTime(lesson.starts_at, tz)}</p>
-          <p className='text-xs text-muted-foreground'>{lesson.duration_min} min</p>
-        </div>
-        <div className='min-w-0 flex-1'>
-          <div className='flex items-start justify-between gap-2'>
-            <div className='min-w-0'>
-              <Link href={links.student(s.id)} scroll={false} className='font-semibold hover:underline truncate block'>
-                {studentName(s)}
-              </Link>
-              <p className='text-sm text-muted-foreground truncate'>
-                {lesson.lesson_type} · <span className='tabular'>{formatCents(lesson.price_cents)}</span>
-              </p>
-            </div>
+  const menu = (triggerClass: string) => (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant='ghost' size='icon' className='h-9 w-9 -mr-1 shrink-0' aria-label={t('Más acciones')}>
+                <Button variant='ghost' size='icon' className={triggerClass} aria-label={t('Más acciones')}>
                   {pending ? <Loader2 className='animate-spin' /> : <MoreHorizontal />}
                 </Button>
               </DropdownMenuTrigger>
@@ -259,65 +244,10 @@ export function LessonCard({
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
+  )
 
-          <div className='mt-2 flex flex-wrap gap-1.5'>
-            <StatusPill tone={status.tone}>{status.label}</StatusPill>
-            {isOpen && (
-              <StatusPill tone={CONFIRM_TONE[lesson.confirmation_status]}>
-                {CONFIRMATION_LABEL[lesson.confirmation_status]}
-              </StatusPill>
-            )}
-            {lesson.status !== 'cancelled' && <StatusPill tone={pay.tone}>{pay.label}</StatusPill>}
-            {lesson.attendance && (
-              <StatusPill tone={ATTENDANCE_TONE[lesson.attendance.state]}>{attendanceText(lesson.attendance, t)}</StatusPill>
-            )}
-            {s.balance_cents > 0 && !compact && (
-              <StatusPill tone='warning'>{t('Debe {amount}', { amount: formatCents(s.balance_cents) })}</StatusPill>
-            )}
-          </div>
-
-          {!compact && lesson.status !== 'cancelled' && (
-            <div className='mt-3 flex flex-wrap gap-2'>
-              {isOpen && (
-                <Button size='sm' className='h-10 rounded-full px-4' onClick={() => setDialog('finish')}>
-                  <Check aria-hidden /> {t('Finalizar')}
-                </Button>
-              )}
-              {owes && (
-                <Button size='sm' className='h-10 rounded-full px-4' onClick={() => setDialog('pay')}>
-                  <Euro aria-hidden /> {t('Cobrar {amount}', { amount: formatCents(lesson.charge!.open_cents) })}
-                </Button>
-              )}
-              {isDone && !owes && (
-                <Button size='sm' variant='outline' className='h-10 rounded-full' onClick={() => setDialog('pay')}>
-                  <Euro aria-hidden /> {t('Pago')}
-                </Button>
-              )}
-              <Button
-                size='sm'
-                variant='outline'
-                className='h-10 rounded-full'
-                onClick={() => openWa(isDone ? (owes ? 'payment_pending' : 'payment_received') : 'reminder')}
-                aria-label={t('Mensaje a {name}', { name: s.first_name })}
-              >
-                <MessageCircle aria-hidden /> <span className='hidden sm:inline'>{t('Mensaje')}</span>
-              </Button>
-              {isOpen && meetingUrl && (
-                <Button size='sm' variant='outline' className='h-10 rounded-full' asChild>
-                  <a href={meetingUrl} target='_blank' rel='noopener noreferrer' aria-label={t('Entrar en {name}', { name: t(meetingName(meetingUrl)) })}>
-                    <Video aria-hidden /> {t(meetingName(meetingUrl))}
-                  </a>
-                </Button>
-              )}
-            </div>
-          )}
-          {lesson.notes && !compact && <p className='mt-2 text-sm text-muted-foreground line-clamp-2'>
-              <span className='font-medium'>{t('Notas:')}</span> {lesson.notes}
-            </p>}
-        </div>
-      </div>
-
+  const dialogs = (
+    <>
       {dialog === 'finish' && (
         <FinishLessonDialog lesson={lesson} timezone={tz} open onOpenChange={(o) => !o && setDialog(null)} />
       )}
@@ -407,6 +337,230 @@ export function LessonCard({
           </div>
         </Sheet>
       )}
+    </>
+  )
+
+  if (variant === 'popover') {
+    const end = formatTime(new Date(new Date(lesson.starts_at).getTime() + lesson.duration_min * 60_000).toISOString(), tz)
+    const initials = `${s.first_name.charAt(0)}${s.last_name?.charAt(0) ?? ''}`.toUpperCase()
+    const iconBtn = 'h-8 w-8 shrink-0 rounded-full text-muted-foreground hover:text-foreground'
+    const row = 'flex items-start gap-3'
+    const rowIcon = 'mt-[3px] h-4 w-4 shrink-0 text-muted-foreground'
+    return (
+      <article
+        className={cn('text-sm', lesson.status === 'cancelled' && '[&_[data-dim]]:opacity-60')}
+        aria-label={t('Clase de {name} a las {time}', { name: studentName(s), time: formatTime(lesson.starts_at, tz) })}
+      >
+        {/* Cabecera: día y, a la derecha, editar · más · cerrar. */}
+        <div className='flex items-center gap-1 pl-5 pr-3 pt-3'>
+          <p className='min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground first-letter:uppercase'>
+            {formatDayLong(parts.date, lang)}
+          </p>
+          {isOpen && (
+            <Button variant='ghost' size='icon' className={iconBtn} aria-label={t('Reprogramar / editar')} title={t('Reprogramar / editar')} onClick={() => setDialog('edit')}>
+              <Pencil />
+            </Button>
+          )}
+          {menu(iconBtn)}
+          {onClose && (
+            <Button variant='ghost' size='icon' className={iconBtn} aria-label={t('Cerrar')} onClick={onClose}>
+              <X />
+            </Button>
+          )}
+        </div>
+
+        {/* Quién y cuándo. */}
+        <div className='flex items-center gap-3 px-5 pt-1' data-dim>
+          <span aria-hidden className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-sm font-semibold', studentBlockClass(s))}>
+            {initials}
+          </span>
+          <div className='min-w-0'>
+            <Link href={links.student(s.id)} scroll={false} onClick={onClose} className='block truncate text-lg font-semibold leading-tight hover:underline'>
+              {studentName(s)}
+            </Link>
+            <p className='truncate text-muted-foreground'>
+              <span className='tabular font-medium text-foreground'>
+                {formatTime(lesson.starts_at, tz)} – {end}
+              </span>{' '}
+              · {lesson.duration_min} min · {lesson.lesson_type}
+            </p>
+          </div>
+        </div>
+
+        {/* Estado y dinero, una línea cada uno. */}
+        <div className='mt-4 space-y-2.5 px-5'>
+          <div className={row}>
+            <CircleDot className={rowIcon} aria-hidden />
+            <div className='flex flex-wrap gap-1.5'>
+              <StatusPill tone={status.tone}>{status.label}</StatusPill>
+              {isOpen && <StatusPill tone={CONFIRM_TONE[lesson.confirmation_status]}>{CONFIRMATION_LABEL[lesson.confirmation_status]}</StatusPill>}
+              {lesson.attendance && (
+                <StatusPill tone={ATTENDANCE_TONE[lesson.attendance.state]}>{attendanceText(lesson.attendance, t)}</StatusPill>
+              )}
+            </div>
+          </div>
+          <div className={row}>
+            <Euro className={rowIcon} aria-hidden />
+            <div className='flex flex-wrap items-center gap-x-2 gap-y-1.5'>
+              <span className='tabular text-base font-semibold leading-6'>{formatCents(lesson.price_cents)}</span>
+              {lesson.status !== 'cancelled' && <StatusPill tone={pay.tone}>{pay.label}</StatusPill>}
+              {s.balance_cents > 0 && <StatusPill tone='warning'>{t('Debe {amount}', { amount: formatCents(s.balance_cents) })}</StatusPill>}
+            </div>
+          </div>
+          {isOpen && meetingUrl && (
+            <div className={row}>
+              <Video className={rowIcon} aria-hidden />
+              <a
+                href={meetingUrl}
+                target='_blank'
+                rel='noopener noreferrer'
+                className='inline-flex min-w-0 items-center gap-1 py-0.5 font-medium text-primary hover:underline'
+              >
+                <span className='truncate'>{t('Entrar en {name}', { name: t(meetingName(meetingUrl)) })}</span>
+                <ExternalLink className='h-3.5 w-3.5 shrink-0' aria-hidden />
+              </a>
+            </div>
+          )}
+          {lesson.notes && (
+            <div className={row}>
+              <StickyNote className={rowIcon} aria-hidden />
+              <p className='line-clamp-3 text-muted-foreground'>{lesson.notes}</p>
+            </div>
+          )}
+        </div>
+
+        {/* Acciones: la principal, ancha y a la izquierda. */}
+        {lesson.status !== 'cancelled' && (
+          <div className='mt-4 flex gap-2 px-5'>
+            {isOpen && (
+              <Button className='h-10 flex-1 rounded-full' onClick={() => setDialog('finish')}>
+                <Check aria-hidden /> {t('Finalizar')}
+              </Button>
+            )}
+            {owes && (
+              <Button className='h-10 flex-1 rounded-full' onClick={() => setDialog('pay')}>
+                <Euro aria-hidden /> {t('Cobrar {amount}', { amount: formatCents(lesson.charge!.open_cents) })}
+              </Button>
+            )}
+            {isDone && !owes && (
+              <Button variant='outline' className='h-10 flex-1 rounded-full' onClick={() => setDialog('pay')}>
+                <Euro aria-hidden /> {t('Pago')}
+              </Button>
+            )}
+            <Button
+              variant='outline'
+              className='h-10 rounded-full'
+              onClick={() => openWa(isDone ? (owes ? 'payment_pending' : 'payment_received') : 'reminder')}
+              aria-label={t('Mensaje a {name}', { name: s.first_name })}
+            >
+              <MessageCircle aria-hidden /> {t('Mensaje')}
+            </Button>
+          </div>
+        )}
+
+        {/* Pie: todo lo demás del alumno. */}
+        <Link
+          href={links.student(s.id)}
+          scroll={false}
+          onClick={onClose}
+          className='mt-4 flex items-center gap-2 rounded-b-2xl border-t bg-muted/40 px-5 py-3 font-medium hover:bg-muted'
+        >
+          <User className='h-4 w-4 text-muted-foreground' aria-hidden />
+          <span className='min-w-0 flex-1 truncate'>{t('Ver todo sobre {name}', { name: s.first_name })}</span>
+          <ChevronRight className='h-4 w-4 text-muted-foreground' aria-hidden />
+        </Link>
+
+        {dialogs}
+      </article>
+    )
+  }
+
+
+  return (
+    <article
+      className={cn(
+        'rounded-xl border bg-white p-3 sm:p-4',
+        highlight && 'ring-2 ring-primary/40 border-primary/40',
+        lesson.status === 'cancelled' && 'opacity-60',
+      )}
+      aria-label={t('Clase de {name} a las {time}', { name: studentName(s), time: formatTime(lesson.starts_at, tz) })}
+    >
+      <div className='flex gap-3'>
+        <div className='w-14 shrink-0 text-center'>
+          <p className='text-lg font-semibold tabular leading-tight'>{formatTime(lesson.starts_at, tz)}</p>
+          <p className='text-xs text-muted-foreground'>{lesson.duration_min} min</p>
+        </div>
+        <div className='min-w-0 flex-1'>
+          <div className='flex items-start justify-between gap-2'>
+            <div className='min-w-0'>
+              <Link href={links.student(s.id)} scroll={false} className='font-semibold hover:underline truncate block'>
+                {studentName(s)}
+              </Link>
+              <p className='text-sm text-muted-foreground truncate'>
+                {lesson.lesson_type} · <span className='tabular'>{formatCents(lesson.price_cents)}</span>
+              </p>
+            </div>
+            {menu('h-9 w-9 -mr-1 shrink-0')}
+          </div>
+
+          <div className='mt-2 flex flex-wrap gap-1.5'>
+            <StatusPill tone={status.tone}>{status.label}</StatusPill>
+            {isOpen && (
+              <StatusPill tone={CONFIRM_TONE[lesson.confirmation_status]}>
+                {CONFIRMATION_LABEL[lesson.confirmation_status]}
+              </StatusPill>
+            )}
+            {lesson.status !== 'cancelled' && <StatusPill tone={pay.tone}>{pay.label}</StatusPill>}
+            {lesson.attendance && (
+              <StatusPill tone={ATTENDANCE_TONE[lesson.attendance.state]}>{attendanceText(lesson.attendance, t)}</StatusPill>
+            )}
+            {s.balance_cents > 0 && !compact && (
+              <StatusPill tone='warning'>{t('Debe {amount}', { amount: formatCents(s.balance_cents) })}</StatusPill>
+            )}
+          </div>
+
+          {!compact && lesson.status !== 'cancelled' && (
+            <div className='mt-3 flex flex-wrap gap-2'>
+              {isOpen && (
+                <Button size='sm' className='h-10 rounded-full px-4' onClick={() => setDialog('finish')}>
+                  <Check aria-hidden /> {t('Finalizar')}
+                </Button>
+              )}
+              {owes && (
+                <Button size='sm' className='h-10 rounded-full px-4' onClick={() => setDialog('pay')}>
+                  <Euro aria-hidden /> {t('Cobrar {amount}', { amount: formatCents(lesson.charge!.open_cents) })}
+                </Button>
+              )}
+              {isDone && !owes && (
+                <Button size='sm' variant='outline' className='h-10 rounded-full' onClick={() => setDialog('pay')}>
+                  <Euro aria-hidden /> {t('Pago')}
+                </Button>
+              )}
+              <Button
+                size='sm'
+                variant='outline'
+                className='h-10 rounded-full'
+                onClick={() => openWa(isDone ? (owes ? 'payment_pending' : 'payment_received') : 'reminder')}
+                aria-label={t('Mensaje a {name}', { name: s.first_name })}
+              >
+                <MessageCircle aria-hidden /> <span className='hidden sm:inline'>{t('Mensaje')}</span>
+              </Button>
+              {isOpen && meetingUrl && (
+                <Button size='sm' variant='outline' className='h-10 rounded-full' asChild>
+                  <a href={meetingUrl} target='_blank' rel='noopener noreferrer' aria-label={t('Entrar en {name}', { name: t(meetingName(meetingUrl)) })}>
+                    <Video aria-hidden /> {t(meetingName(meetingUrl))}
+                  </a>
+                </Button>
+              )}
+            </div>
+          )}
+          {lesson.notes && !compact && <p className='mt-2 text-sm text-muted-foreground line-clamp-2'>
+              <span className='font-medium'>{t('Notas:')}</span> {lesson.notes}
+            </p>}
+        </div>
+      </div>
+
+      {dialogs}
     </article>
   )
 }
