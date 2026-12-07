@@ -264,4 +264,37 @@ export const settings: Record<string, string> = {
   'Código de 6 cifras': '6-digit code',
   '¿Has perdido el móvil? Quien administra el panel puede quitar la verificación (ver docs/SECURITY.md) para que vuelvas a activarla.':
     'Lost your phone? The panel administrator can remove verification (see docs/SECURITY.md) so you can set it up again.',
+
+  // Google Calendar (components/admin/calendar-settings.tsx)
+  'Sin aviso': 'No reminder',
+  'A la hora de la clase': 'At the start of the lesson',
+  '1 día antes': '1 day before',
+  '{n} h antes': '{n} h before',
+  '{n} min antes': '{n} min before',
+  '¿Desconectar Google Calendar? Se borrará de tu Google el calendario «Clases» (es una copia: las clases siguen en el panel).':
+    'Disconnect Google Calendar? The "Clases" calendar will be deleted from your Google (it is a copy: the lessons stay in the panel).',
+  'Calendario al día ({n} cambios).': 'Calendar up to date ({n} changes).',
+  'Copiados {n} cambios. Queda algo pendiente: se seguirá copiando solo.':
+    'Copied {n} changes. Something is still pending: it will keep copying on its own.',
+  'Las clases que crees o cambies aquí aparecen solas en tu Google Calendar, en un calendario aparte llamado «Clases», con un aviso antes de cada una. Sólo en ese sentido: lo que cambies en Google no vuelve al panel. El panel sólo puede tocar ese calendario, no el resto de tu agenda.':
+    'Lessons you create or change here show up in your Google Calendar on their own, in a separate calendar called "Clases", with a reminder before each one. One way only: changes made in Google do not come back to the panel. The panel can only touch that calendar, not the rest of your schedule.',
+  'Copiando cambios': 'Copying changes',
+  'Conecta tu cuenta de Google. Al dar permiso, marca la casilla de Google Calendar.':
+    'Connect your Google account. When granting access, tick the Google Calendar box.',
+  'Última copia:': 'Last copy:',
+  'Calendario principal: aquí van también las clases de quien no haya conectado su Google.':
+    "Main calendar: lessons of anyone who hasn't connected their Google also go here.",
+  'No se pudo copiar alguna clase; se volverá a intentar:': "Some lessons couldn't be copied; it will try again:",
+  'Aviso en Google': 'Google reminder',
+  'Conectar Google Calendar': 'Connect Google Calendar',
+  'Copiar ahora': 'Copy now',
+  'Resto del equipo': 'Rest of the team',
+  'Calendario principal': 'Main calendar',
+  'Google Calendar conectado. Tus clases se están copiando al calendario «Clases».':
+    'Google Calendar connected. Your lessons are being copied to the "Clases" calendar.',
+  'No se ha conectado Google Calendar: se canceló el permiso.': 'Google Calendar was not connected: access was cancelled.',
+  'No se ha podido conectar Google Calendar.': 'Google Calendar could not be connected.',
+  'Google Calendar aún no está configurado en el servidor.': 'Google Calendar is not set up on the server yet.',
+  'Google Calendar desconectado.': 'Google Calendar disconnected.',
+  'Guardado. Se cambia en todas tus clases.': 'Saved. It changes on all your lessons.',
 }

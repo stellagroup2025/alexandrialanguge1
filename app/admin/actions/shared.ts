@@ -5,6 +5,7 @@ import { getLang } from '@/lib/i18n/server'
 import { translate } from '@/lib/i18n/core'
 import { getActionContext, type AdminContext } from '@/lib/admin/context'
 import { dbErrorMessage, redactForLog } from '@/lib/admin/errors'
+import { scheduleCalendarSync } from '@/lib/integrations/calendar-sync'
 
 export type ActionResult<T extends object = object> = ({ ok: true } & T) | { ok: false; error: string; code?: string }
 
@@ -48,7 +49,11 @@ async function runActionInner<S extends z.ZodTypeAny, R extends { ok: true } | F
   if (!ctx) return { ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.', code: 'unauthorized' }
   try {
     const result = await fn(ctx, parsed.data)
-    if (result.ok) revalidatePath('/admin', 'layout')
+    if (result.ok) {
+      revalidatePath('/admin', 'layout')
+      // Si cambió alguna clase, se copia a Google Calendar después de responder.
+      scheduleCalendarSync(ctx.workspaceId)
+    }
     return result
   } catch (e) {
     const err = e as { message?: string; code?: string }

@@ -15,6 +15,8 @@
       registros e historial sin datos personales, borrado de datos de un alumno.
 - [x] Zoom / Google Meet preparados: sala fija por alumno y asistencia en la clase (falta conectar
       la cuenta de la profesora; ver `INTEGRATIONS.md`).
+- [x] Google Calendar preparado: las clases se copian a un calendario «Clases» de cada profesora,
+      con aviso (falta conectar la cuenta real; ver `INTEGRATIONS.md`).
 
 ## Pendiente
 
@@ -44,13 +46,13 @@
 ### Integraciones
 
 - [ ] Conectar la cuenta real de Zoom o Google de la profesora y hacer la comprobación final
-      (`INTEGRATIONS.md`). Requiere el panel desplegado.
+      (`INTEGRATIONS.md`). Zoom requiere el panel desplegado; Google Calendar se puede probar en local.
 - [ ] Borrar la asistencia antigua (p. ej. a los 12 meses) y avisar a los alumnos de que se
       registra la conexión (decisión de privacidad pendiente).
 
 - [ ] Enlaces de confirmación `/confirmar/[token]` (tabla preparada; token de un solo uso,
       caducidad, sin login).
-- [ ] Exportar a calendario (ICS) o sincronizar con Google Calendar.
+- [ ] Exportar a calendario (ICS) para quien no use Google.
 - [ ] API oficial de WhatsApp Business para recordatorios automáticos (coste por conversación).
 - [ ] Portal de alumnos `/alumnos` y reservas `/reservar` (requieren cuentas de alumno o enlaces
       firmados, y decisiones de producto).

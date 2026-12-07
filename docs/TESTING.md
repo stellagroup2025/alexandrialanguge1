@@ -4,8 +4,8 @@
 
 | Tipo | Comando | Resultado |
 | --- | --- | --- |
-| Unitarias (Vitest) | `npm test` | 102/102 |
-| Base de datos (pgTAP) | `npm run test:db` | 137/137 |
+| Unitarias (Vitest) | `npm test` | 154/154 |
+| Base de datos (pgTAP) | `npm run test:db` | 158/158 |
 | Extremo a extremo (Playwright) | `npm run test:e2e` | 24/24 |
 | Tipos | `npm run typecheck` | Sólo fallan 6 errores previos en `components/loading-indicator.tsx` (no usado) |
 | Lint del panel | `npm run lint:panel` | Sin errores ni avisos |
@@ -40,6 +40,11 @@ del HTML (metadatos en streaming); es normal.
   alarmas, zonas, UTC, días enteros); nombre del alumno a partir del título; series semanales y
   quincenales (desde la próxima clase, sin perder la semana; `COUNT` y `UNTIL`), clases quitadas
   (`EXDATE`) y movidas (`RECURRENCE-ID`), email del invitado y enlace de Zoom; qué no se importa.
+- `google-calendar.test.ts`: permiso pedido; eventos a partir de las clases (título, hora, enlace,
+  aviso, id fijo válido para Google, sin notas ni importes, canceladas fuera, grupo = un evento,
+  calendario de la profesora o el principal); plan de cambios (nada si está igual, crear, borrar,
+  mover de calendario, no tocar cuentas que necesitan reconectar); API simulada (PUT→POST, carrera
+  409, calendario borrado, permiso retirado, límite de peticiones, casilla de Calendar sin marcar).
 - `email.test.ts`: enlaces de Gmail y `mailto:` con asunto y texto codificados; nombre del servicio
   de videollamada y enlace corto sin contraseña.
 
@@ -68,6 +73,12 @@ configurada como «nuevo»; validación de nombre, email, teléfono y longitud d
 `video_test.sql`: la profesora ve su conexión y la asistencia; los tokens son ilegibles desde el
 cliente; el cliente no puede inventar asistencias, desconectar ni cambiar la cuenta; otro espacio
 y anónimos no ven nada.
+
+`calendar_test.sql`: sin Google Calendar conectado no se marca nada; mover, cancelar o cambiar el
+nombre del alumno marca la copia pendiente (también si lo hace un profesor), las notas y el nivel
+no; cada uno ve sólo su conexión y la gerencia todas; tokens, eventos copiados y estado ilegibles;
+el cliente no crea ni cambia conexiones ni llama a la función interna; otro espacio y anónimos no
+ven nada.
 
 `finance_test.sql`:
 
@@ -137,7 +148,7 @@ creados en ese hueco. En versiones anteriores: WhatsApp, mensualidades, CSV, aju
 
 ## No cubierto todavía
 
-- **Zoom y Google Meet reales**: no hay cuenta de la profesora todavía. Probado sólo con eventos y
+- **Zoom, Google Meet y Google Calendar reales**: no hay cuenta de la profesora todavía. Probado sólo con eventos y
   respuestas simuladas; ver la comprobación final en `INTEGRATIONS.md`.
 - Pruebas e2e de cobros parciales, bonos y devoluciones desde la interfaz (sí cubiertas en pgTAP).
 - Accesibilidad automatizada (axe).

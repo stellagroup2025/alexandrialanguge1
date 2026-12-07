@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CalendarOff, CircleUser, KeyRound, LogOut, MessageCircle, SlidersHorizontal, Ticket, Users, Video, Wallet } from 'lucide-react'
+import { CalendarDays, CalendarOff, CircleUser, KeyRound, LogOut, MessageCircle, SlidersHorizontal, Ticket, Users, Video, Wallet } from 'lucide-react'
 import type { AdminContext } from '@/lib/admin/context'
 import { todayIso } from '@/lib/admin/dates'
 import { signOutAction } from '@/app/admin/actions/settings'
@@ -9,6 +9,8 @@ import { SettingsTabs, type SettingsTab } from '@/components/admin/settings-tabs
 import { Button } from '@/components/ui/button'
 import { CashCollectorForm } from '@/components/admin/cash-collector'
 import { VideoSettings } from '@/components/admin/video-settings'
+import { CalendarSettings } from '@/components/admin/calendar-settings'
+import { loadCalendarStatus } from '@/lib/integrations/calendar-sync'
 import { MfaSettings } from '@/components/admin/mfa-settings'
 import { loadMfaRequired } from '@/lib/admin/mfa'
 import { loadVideoStatus } from '@/lib/integrations/service'
@@ -28,7 +30,7 @@ export async function SettingsPanel({
   /** Apartado que se abre (`?s=`): general, video, efectivo, vacaciones, bonos, plantillas, equipo o cuenta. */
   section?: string
 }) {
-  const [templates, packages, timeOff, video, factors, mfaRequired, team] = await Promise.all([
+  const [templates, packages, timeOff, video, factors, mfaRequired, team, calendar] = await Promise.all([
     ctx.supabase.from('message_templates').select('key, name, body').eq('workspace_id', ctx.workspaceId).order('name'),
     ctx.supabase.from('packages').select('id, name, sessions, price_cents, valid_days, active').eq('workspace_id', ctx.workspaceId).order('sessions'),
     ctx.supabase.from('time_off').select('id, starts_on, ends_on, reason').eq('workspace_id', ctx.workspaceId).gte('ends_on', todayIso(ctx.timezone)).order('starts_on'),
@@ -36,6 +38,7 @@ export async function SettingsPanel({
     ctx.supabase.auth.mfa.listFactors(),
     loadMfaRequired(ctx.supabase, ctx.userId),
     loadTeam(ctx),
+    loadCalendarStatus(ctx),
   ])
   const factorId = factors.data?.totp[0]?.id ?? null
   const { t } = await getI18n()
@@ -84,6 +87,13 @@ export async function SettingsPanel({
       { key: 'equipo', label: 'Equipo', icon: <Users aria-hidden />, content: <TeamSettings members={team} me={ctx.role} /> },
     )
   }
+  // Google Calendar: cada persona conecta el suyo (también los profesores).
+  tabs.splice(ctx.seesAll ? 2 : 0, 0, {
+    key: 'calendario',
+    label: 'Google Calendar',
+    icon: <CalendarDays aria-hidden />,
+    content: <CalendarSettings status={calendar} timezone={ctx.timezone} flash={flash} />,
+  })
   tabs.push({
     key: 'cuenta',
     label: 'Cuenta',
@@ -116,7 +126,7 @@ export async function SettingsPanel({
 
   return (
     <PanelSheet size='xl' title='Ajustes' description={t('Zona horaria: {tz}', { tz: ctx.timezone })}>
-      <SettingsTabs tabs={tabs} initial={section ?? (flash.video ? 'video' : undefined)} />
+      <SettingsTabs tabs={tabs} initial={section ?? (flash.video?.startsWith('calendario-') ? 'calendario' : flash.video ? 'video' : undefined)} />
     </PanelSheet>
   )
 }

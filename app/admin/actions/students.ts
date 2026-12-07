@@ -7,6 +7,8 @@ import { createSeries } from '@/lib/admin/series'
 import { todayIso } from '@/lib/admin/dates'
 import { dbErrorMessage } from '@/lib/admin/errors'
 import { createStudentRoom, integrationErrorMessage } from '@/lib/integrations/service'
+import { forgetStudentCalendarEvents } from '@/lib/integrations/calendar-sync'
+import { after } from 'next/server'
 import { PROVIDER_LABEL } from '@/lib/integrations/config'
 import { getI18n } from '@/lib/i18n/server'
 import { cents, duration, fail, hhmm, isoDate, optionalText, optionalUrl, runAction, uuid } from './shared'
@@ -222,7 +224,11 @@ export async function eraseStudentDataAction(input: { id: string; confirm: strin
   const schema = z.object({ id: uuid, confirm: z.literal('BORRAR', { errorMap: () => ({ message: 'Escribe BORRAR para confirmar.' }) }) })
   return runAction(schema, input, async (ctx, d) => {
     const { error } = await ctx.supabase.rpc('erase_student_personal_data', { p_student_id: d.id })
-    return error ? fail(error) : { ok: true }
+    if (error) return fail(error)
+    // Sus clases copiadas en Google Calendar llevan su nombre: se quitan.
+    const ws = ctx.workspaceId
+    after(() => forgetStudentCalendarEvents(ws, d.id).catch(() => {}))
+    return { ok: true }
   })
 }
 

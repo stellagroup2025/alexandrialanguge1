@@ -127,4 +127,5 @@ export const calendar: Record<string, string> = {
   'Mañana: {n} sin confirmar': 'Tomorrow: {n} not confirmed',
   '{provider}: necesita reconectar': '{provider}: needs reconnecting',
   'Bono de {name}: {n}': "{name}'s pack: {n}",
+  'Google Calendar: necesita reconectar': 'Google Calendar: needs reconnecting',
 }

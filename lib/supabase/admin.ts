@@ -4,10 +4,12 @@ import type { Database } from './database.types'
 
 /**
  * Cliente con service_role: SALTA RLS. Única excepción a la regla "nada de
- * service_role en la app", y sólo para las integraciones de videollamada:
+ * service_role en la app", y sólo para las integraciones de videollamada y
+ * Google Calendar:
  *  - el webhook de Zoom (llega sin sesión de usuaria, firmado por Zoom),
  *  - guardar y leer los tokens cifrados (video_credentials no es legible
- *    desde el cliente ni siquiera para la profesora).
+ *    desde el cliente ni siquiera para la profesora),
+ *  - copiar las clases a Google Calendar (lib/integrations/calendar-sync.ts).
  * Quien lo use debe filtrar SIEMPRE por un workspace_id ya verificado.
  */
 export function createAdminClient() {

@@ -73,4 +73,18 @@ export const server: Record<string, string> = {
   'No se recibió el permiso.': 'Permission was not received.',
   'Google no dio permiso permanente. Quita el acceso de la app en tu cuenta de Google y vuelve a conectar.':
     "Google didn't grant permanent access. Remove the app's access in your Google account and connect again.",
+
+  // Google Calendar (lib/integrations/google-calendar.ts, calendar-sync.ts, actions/calendar.ts)
+  'La cuenta de Google ya no da permiso. Vuelve a conectarla en Ajustes.':
+    'The Google account no longer gives access. Reconnect it in Settings.',
+  'La cuenta de Google ya no da permiso. Vuelve a conectarla.': 'The Google account no longer gives access. Reconnect it.',
+  'Google pide esperar un poco. Se seguirá copiando en unos minutos.':
+    'Google asks to wait a little. Copying will continue in a few minutes.',
+  'Google no dio permiso para el calendario. Al conectar, marca la casilla de Google Calendar.':
+    "Google didn't grant access to the calendar. When connecting, tick the Google Calendar box.",
+  'Google Calendar ({what}): {detail}': 'Google Calendar ({what}): {detail}',
+  'El calendario «Clases» ya no existe en Google.': 'The "Clases" calendar no longer exists in Google.',
+  'Primero conecta tu Google Calendar.': 'Connect your Google Calendar first.',
+  'Ya se está copiando. Prueba otra vez en un minuto.': 'It is already copying. Try again in a minute.',
+  'Aviso no válido': 'Invalid reminder',
 }
