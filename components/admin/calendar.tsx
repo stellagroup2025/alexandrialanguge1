@@ -23,7 +23,7 @@ import {
 import { lessonPaymentState, lessonStatusState } from '@/lib/admin/lesson-logic'
 import { formatCents } from '@/lib/admin/money'
 import { studentName } from '@/lib/admin/labels'
-import { StudentDot, studentCalendarClass } from './student-color'
+import { studentCalendarClass } from './student-color'
 import type { LessonView } from '@/lib/admin/queries'
 import { interpolate, type T } from '@/lib/i18n/core'
 import { useAdminData } from './admin-data'
@@ -314,24 +314,24 @@ export function Calendar({
       {openLesson &&
         (() => {
           const title = `${formatDayLong(zonedParts(openLesson.starts_at, tz).date, lang)} · ${formatTime(openLesson.starts_at, tz)}`
-          const body = (bare: boolean) =>
-            openLesson.members ? (
-              <GroupCard members={openLesson.members} />
-            ) : (
-              <>
-                <LessonCard lesson={openLesson} bare={bare} />
-                <Button asChild variant='ghost' className='h-11 rounded-full w-full'>
-                  <Link href={links.student(openLesson.student.id)} scroll={false} onClick={closeLesson}>
-                    <User aria-hidden /> {t('Ver todo sobre {name}', { name: openLesson.student.first_name })}
-                  </Link>
-                </Button>
-              </>
-            )
+          const group = openLesson.members
+          const sheetBody = group ? (
+            <GroupCard members={group} />
+          ) : (
+            <>
+              <LessonCard lesson={openLesson} />
+              <Button asChild variant='ghost' className='h-11 rounded-full w-full'>
+                <Link href={links.student(openLesson.student.id)} scroll={false} onClick={closeLesson}>
+                  <User aria-hidden /> {t('Ver todo sobre {name}', { name: openLesson.student.first_name })}
+                </Link>
+              </Button>
+            </>
+          )
           const anchor = opened?.anchor
           if (!anchor?.isConnected) {
             return (
               <Sheet open onOpenChange={(o) => !o && closeLesson()} title={title}>
-                {body(false)}
+                {sheetBody}
               </Sheet>
             )
           }
@@ -350,19 +350,24 @@ export function Calendar({
                     const el = e.target as HTMLElement | null
                     if (el?.closest('[role="dialog"],[role="menu"],[data-sonner-toaster]')) e.preventDefault()
                   }}
-                  className='z-50 w-[26rem] max-w-[calc(100vw-1.5rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-2xl border bg-white p-4 shadow-xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95'
+                  className='z-50 w-[24rem] max-w-[calc(100vw-1.5rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-2xl border bg-white shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95'
                 >
-                  <div className='mb-3 flex items-center gap-2'>
-                    {!openLesson.members && <StudentDot student={openLesson.student} className='h-3 w-3 rounded-[4px]' />}
-                    <p className='min-w-0 flex-1 truncate text-sm font-medium first-letter:uppercase'>{title}</p>
-                    <PopoverPrimitive.Close
-                      aria-label={t('Cerrar')}
-                      className='-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground'
-                    >
-                      <X className='h-4 w-4' aria-hidden />
-                    </PopoverPrimitive.Close>
-                  </div>
-                  <div className='space-y-2'>{body(true)}</div>
+                  {group ? (
+                    <div className='p-4'>
+                      <div className='mb-3 flex items-center gap-2'>
+                        <p className='min-w-0 flex-1 truncate text-sm font-medium first-letter:uppercase'>{title}</p>
+                        <PopoverPrimitive.Close
+                          aria-label={t('Cerrar')}
+                          className='-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground'
+                        >
+                          <X className='h-4 w-4' aria-hidden />
+                        </PopoverPrimitive.Close>
+                      </div>
+                      <GroupCard members={group} />
+                    </div>
+                  ) : (
+                    <LessonCard lesson={openLesson} variant='popover' onClose={closeLesson} />
+                  )}
                 </PopoverPrimitive.Content>
               </PopoverPrimitive.Portal>
             </PopoverPrimitive.Root>
