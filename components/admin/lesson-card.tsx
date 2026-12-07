@@ -70,7 +70,18 @@ function attendanceText(a: Attendance, t: T) {
 
 type DialogKind = 'finish' | 'pay' | 'wa' | 'edit' | 'duplicate' | 'cancel' | 'reopen' | null
 
-export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView; highlight?: boolean; compact?: boolean }) {
+export function LessonCard({
+  lesson,
+  highlight,
+  compact,
+  bare,
+}: {
+  lesson: LessonView
+  highlight?: boolean
+  compact?: boolean
+  /** Sin marco ni relleno propios: va dentro de otra tarjeta (la del calendario). */
+  bare?: boolean
+}) {
   const data = useAdminData()
   const tz = data.timezone
   const [dialog, setDialog] = useState<DialogKind>(null)
@@ -150,7 +161,7 @@ export function LessonCard({ lesson, highlight, compact }: { lesson: LessonView;
   return (
     <article
       className={cn(
-        'rounded-xl border bg-white p-3 sm:p-4',
+        bare ? 'bg-white' : 'rounded-xl border bg-white p-3 sm:p-4',
         highlight && 'ring-2 ring-primary/40 border-primary/40',
         lesson.status === 'cancelled' && 'opacity-60',
       )}
