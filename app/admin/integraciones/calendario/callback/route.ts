@@ -39,14 +39,14 @@ export async function GET(request: NextRequest) {
   const creds = providerCredentials('google_meet')
   if (!creds) return back('sin_configurar')
 
-  // Al reconectar no se deshace nada si algo falla (su calendario sigue ahí).
+  // Al reconectar una conexión completa no se deshace nada si algo falla (su
+  // calendario sigue ahí); una a medias, sí.
   const { data: existing } = await ctx.supabase
     .from('calendar_connections')
-    .select('user_id')
+    .select('calendar_id')
     .eq('workspace_id', ctx.workspaceId)
     .eq('user_id', ctx.userId)
     .maybeSingle()
-  let saved = false
   try {
     const tokens = await googleExchangeCode({
       clientId: creds.clientId,
@@ -58,14 +58,14 @@ export async function GET(request: NextRequest) {
       return back('error', t('Google no dio permiso permanente. Quita el acceso de la app en tu cuenta de Google y vuelve a conectar.'))
     const me = await googleGetMe(tokens.accessToken)
     await saveCalendarConnection(ctx.workspaceId, ctx.userId, { accountId: me.accountId, email: me.email }, tokens)
-    saved = true
     await ensureCalendar(ctx.workspaceId, ctx.userId, ctx.timezone)
     await markCalendarDirty(ctx.workspaceId)
     scheduleCalendarSync(ctx.workspaceId)
     return back('conectado')
   } catch (e) {
-    // Conexión nueva sin calendario no sirve de nada: se deshace (p. ej. si no marcó la casilla de Calendar).
-    if (saved && !existing) await disconnectCalendar(ctx.workspaceId, ctx.userId).catch(() => {})
+    // Una conexión sin calendario no sirve de nada: se deshace (p. ej. si no marcó la
+    // casilla de Calendar o falló el cifrado), también la que quedó a medias antes.
+    if (!existing?.calendar_id) await disconnectCalendar(ctx.workspaceId, ctx.userId).catch(() => {})
     return back('error', integrationErrorMessage(e, t))
   }
 }

@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { encryptJson, decryptJson } from '@/lib/integrations/crypto'
-import { IntegrationError, missingEnv, providerCredentials, providerFromSlug, redirectUri } from '@/lib/integrations/config'
+import { IntegrationError, isValidTokenKey, missingEnv, providerCredentials, providerFromSlug, redirectUri } from '@/lib/integrations/config'
 import {
   parseZoomParticipantEvent,
   verifyZoomSignature,
@@ -40,7 +40,7 @@ describe('cifrado de tokens', () => {
 
 describe('configuración', () => {
   const full = {
-    VIDEO_TOKEN_KEY: 'k',
+    VIDEO_TOKEN_KEY: Buffer.alloc(32, 7).toString('base64'),
     SUPABASE_SERVICE_ROLE_KEY: 's',
     NEXT_PUBLIC_SITE_URL: 'https://x.test',
     ZOOM_CLIENT_ID: 'id',
@@ -52,6 +52,13 @@ describe('configuración', () => {
     expect(providerCredentials('zoom', {})).toBeNull()
     expect(missingEnv('zoom', full)).toEqual([])
     expect(missingEnv('google_meet', full)).toEqual(['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'])
+  })
+  it('una VIDEO_TOKEN_KEY que no es de 32 bytes en base64 cuenta como que falta', () => {
+    expect(missingEnv('zoom', { ...full, VIDEO_TOKEN_KEY: 'k' })).toEqual(['VIDEO_TOKEN_KEY'])
+    expect(missingEnv('zoom', { ...full, VIDEO_TOKEN_KEY: Buffer.alloc(16).toString('base64') })).toEqual(['VIDEO_TOKEN_KEY'])
+    expect(missingEnv('zoom', { ...full, VIDEO_TOKEN_KEY: ` ${full.VIDEO_TOKEN_KEY}\n` })).toEqual([])
+    expect(providerCredentials('zoom', { ...full, VIDEO_TOKEN_KEY: 'k' })).toBeNull()
+    expect(isValidTokenKey(Buffer.alloc(32).toString('base64').replace('=', ''))).toBe(true)
   })
   it('rutas por proveedor', () => {
     expect(providerFromSlug('zoom')).toBe('zoom')

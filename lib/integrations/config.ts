@@ -30,8 +30,17 @@ const REQUIRED: Record<VideoProvider, string[]> = {
 /** Comunes a cualquier integración: cifrado de tokens y acceso de servidor. */
 const COMMON = ['VIDEO_TOKEN_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SITE_URL']
 
+/** 32 bytes en base64 (44 caracteres con «=», o 43 sin él). */
+const TOKEN_KEY_RE = /^[A-Za-z0-9+/]{43}=?$/
+
+/** VIDEO_TOKEN_KEY sirve para cifrar (si no, los tokens no se pueden guardar). */
+export function isValidTokenKey(key: string | undefined): key is string {
+  return !!key && TOKEN_KEY_RE.test(key.trim())
+}
+
+/** Variables que faltan o no valen (una VIDEO_TOKEN_KEY mal formada cuenta como que falta). */
 export function missingEnv(provider: VideoProvider, env: Env = process.env): string[] {
-  return [...COMMON, ...REQUIRED[provider]].filter((k) => !env[k])
+  return [...COMMON, ...REQUIRED[provider]].filter((k) => (k === 'VIDEO_TOKEN_KEY' ? !isValidTokenKey(env[k]) : !env[k]))
 }
 
 export function providerCredentials(provider: VideoProvider, env: Env = process.env) {
