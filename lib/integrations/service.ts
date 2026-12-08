@@ -26,17 +26,29 @@ export async function loadVideoStatus(ctx: AdminContext): Promise<VideoStatus[]>
     .select('provider, account_email, connected_at, last_error, last_sync_at')
     .eq('workspace_id', ctx.workspaceId)
   if (error) throw new Error(error.message)
+  // Los tokens no se pueden leer desde la sesión: sólo se mira si existen.
+  let withTokens = new Set<string>()
+  if (data?.length) {
+    const { data: creds, error: e2 } = await createAdminClient()
+      .from('video_credentials')
+      .select('provider')
+      .eq('workspace_id', ctx.workspaceId)
+    if (e2) throw new Error(e2.message)
+    withTokens = new Set((creds ?? []).map((x) => x.provider))
+  }
   return VIDEO_PROVIDERS.map((provider) => {
     const c = data?.find((x) => x.provider === provider)
     const missing = missingEnv(provider)
+    // Una conexión sin tokens no llegó a completarse.
+    const incomplete = !!c && !withTokens.has(provider)
     return {
       provider,
       label: PROVIDER_LABEL[provider],
-      status: missing.length ? 'sin_configurar' : !c ? 'desconectado' : c.last_error ? 'error' : 'conectado',
+      status: missing.length ? 'sin_configurar' : !c ? 'desconectado' : c.last_error || incomplete ? 'error' : 'conectado',
       missing,
       email: c?.account_email ?? null,
       connectedAt: c?.connected_at ?? null,
-      lastError: c?.last_error ?? null,
+      lastError: c?.last_error ?? (incomplete ? 'La conexión no se completó. Vuelve a conectar.' : null),
       lastSyncAt: c?.last_sync_at ?? null,
     }
   })
