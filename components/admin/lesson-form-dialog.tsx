@@ -22,6 +22,7 @@ export type StudentOption = {
   meeting_url?: string | null
   email?: string | null
   color?: string | null
+  school_town?: string | null
 }
 
 export type LessonFormInitial = {

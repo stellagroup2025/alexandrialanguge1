@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import { ChevronLeft, ChevronRight, Plus, User, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -20,7 +20,7 @@ import {
   weekdays,
   zonedParts,
 } from '@/lib/admin/dates'
-import { schoolDayOff } from '@/lib/admin/school-calendar'
+import { schoolDayOffAny } from '@/lib/admin/school-calendar'
 import { lessonPaymentState, lessonStatusState } from '@/lib/admin/lesson-logic'
 import { formatCents } from '@/lib/admin/money'
 import { studentName } from '@/lib/admin/labels'
@@ -77,6 +77,13 @@ const STATE_PILL: Record<BlockState, string> = {
   done: 'bg-emerald-50 border-emerald-300 text-emerald-950',
   noshow: 'bg-red-50 border-red-300 text-red-900',
   cancelled: 'bg-zinc-50 border-zinc-200 text-zinc-500 line-through',
+}
+
+/** Días sin cole de toda la Comunidad y fiestas locales de los municipios de los alumnos. */
+function useSchoolOff() {
+  const data = useAdminData()
+  const towns = useMemo(() => [...new Set(data.students.map((s) => s.school_town ?? null))], [data.students])
+  return useCallback((d: string) => schoolDayOffAny(d, towns), [towns])
 }
 
 function StateDot({ state }: { state: BlockState }) {
@@ -647,6 +654,7 @@ function TimeGrid({
   const rootRef = useRef<HTMLDivElement>(null)
   const firstDay = days[0]
   const { t, lang } = useI18n()
+  const schoolOff = useSchoolOff()
 
   // Vista de un día (móvil): si la primera clase queda fuera de la pantalla, se acerca.
   useEffect(() => {
@@ -675,7 +683,7 @@ function TimeGrid({
           <div />
           {days.map((d) => {
             const off = offOn(d)
-            const school = schoolDayOff(d)
+            const school = schoolOff(d)
             return (
               <div key={d} className='min-w-0 border-l px-1 pb-1.5 pt-2 text-center'>
                 <p className={cn('text-[11px] font-medium uppercase tracking-wide text-muted-foreground', d === today && 'text-primary')}>{formatWeekdayShort(d, lang)}</p>
@@ -703,9 +711,9 @@ function TimeGrid({
       {!multi && offOn(days[0]) && (
         <p className='border-b bg-sky-50 px-3 py-1.5 text-sm text-sky-900'>{t('No laborable: {reason}', { reason: offOn(days[0])!.reason })}</p>
       )}
-      {!multi && schoolDayOff(days[0]) && (
+      {!multi && schoolOff(days[0]) && (
         <p className='border-b bg-violet-50 px-3 py-1.5 text-sm text-violet-900'>
-          {t('Sin cole: {reason}. Es fácil que cancelen.', { reason: t(schoolDayOff(days[0])!.label) })}
+          {t('Sin cole: {reason}. Es fácil que cancelen.', { reason: t(schoolOff(days[0])!.label) })}
         </p>
       )}
       <div className='grid relative' style={{ gridTemplateColumns: `${multi ? '3.5rem' : '3rem'} repeat(${days.length}, minmax(0, 1fr))` }}>
@@ -812,6 +820,7 @@ function WeekList({
   onOpen: (id: string) => void
 }) {
   const { t, lang } = useI18n()
+  const schoolOff = useSchoolOff()
   return (
     <div className='space-y-3'>
       {days.map((d) => {
@@ -821,7 +830,7 @@ function WeekList({
             <h2 className={cn('mb-1 text-sm font-semibold first-letter:uppercase', d === today ? 'text-primary' : 'text-muted-foreground')}>
               {formatDayLong(d, lang)}
               {offOn(d) && <span className='ml-1 font-normal text-sky-800'>· {offOn(d)!.reason}</span>}
-              {schoolDayOff(d) && <span className='ml-1 font-normal text-violet-800'>· {t('Sin cole · {reason}', { reason: t(schoolDayOff(d)!.label) })}</span>}
+              {schoolOff(d) && <span className='ml-1 font-normal text-violet-800'>· {t('Sin cole · {reason}', { reason: t(schoolOff(d)!.label) })}</span>}
             </h2>
             {ls.length === 0 ? (
               <p className='text-xs text-muted-foreground'>{t('Sin clases')}</p>
@@ -873,6 +882,7 @@ function MonthGrid({
 }) {
   const links = usePanelLinks()
   const { t, lang } = useI18n()
+  const schoolOff = useSchoolOff()
   const month = day.slice(0, 7)
   const from = startOfWeek(startOfMonth(day))
   const to = addDays(startOfWeek(addDays(addMonths(startOfMonth(day), 1), -1)), 7)
@@ -889,7 +899,7 @@ function MonthGrid({
         {days.map((d) => {
           const ls = (byDay.get(d) ?? []).filter((l) => l.status !== 'cancelled')
           const pending = ls.filter((l) => ['pending', 'unfinished'].includes(itemLook(l, t).state)).length
-          const school = schoolDayOff(d)
+          const school = schoolOff(d)
           return (
             <div
               key={d}

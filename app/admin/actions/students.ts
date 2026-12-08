@@ -33,7 +33,16 @@ const studentSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => (v ? v.toLowerCase() : null))
+    .refine((v) => v !== null, 'El email es obligatorio (del alumno o de la familia).')
     .refine((v) => v === null || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v), 'Email no válido'),
+  /** Municipio del colegio, para avisar de sus fiestas locales. */
+  schoolTown: z
+    .string()
+    .trim()
+    .max(80)
+    .optional()
+    .nullable()
+    .transform((v) => (v === undefined ? undefined : v || null)),
   level: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).optional().nullable(),
   /** Color en el calendario; null = automático (se le reparte el menos usado). */
   color: z.enum(STUDENT_COLORS).optional().nullable(),
@@ -105,6 +114,7 @@ export async function saveStudentAction(input: z.input<typeof studentSchema>): P
       private_notes: d.privateNotes,
       payer_name: d.payerName,
       payer_phone: payerPhone,
+      ...(d.schoolTown !== undefined ? { school_town: d.schoolTown } : {}),
       ...(color !== undefined ? { color } : {}),
       ...(ctx.seesAll && d.teacherId !== undefined ? { teacher_id: d.teacherId } : {}),
     }

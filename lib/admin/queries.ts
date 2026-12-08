@@ -37,6 +37,8 @@ export type LessonView = {
     preferred_payment_method: PaymentMethod | null
     /** Color elegido para el calendario (null = automático). */
     color: string | null
+    /** Municipio del colegio (para sus fiestas locales). */
+    school_town: string | null
     balance_cents: number
     credit_cents: number
     package_remaining: number
@@ -44,7 +46,7 @@ export type LessonView = {
 }
 
 const LESSON_SELECT =
-  'id, starts_at, ends_at, duration_min, price_cents, lesson_type, status, confirmation_status, billing, notes, meeting_url, series_id, group_id, student_id, students(id, first_name, last_name, phone, email, meeting_url, meeting_provider, billing_mode, preferred_payment_method, color)'
+  'id, starts_at, ends_at, duration_min, price_cents, lesson_type, status, confirmation_status, billing, notes, meeting_url, series_id, group_id, student_id, students(id, first_name, last_name, phone, email, meeting_url, meeting_provider, billing_mode, preferred_payment_method, color, school_town)'
 
 /** Clases en un rango, enriquecidas con estado de cobro, saldo y bono del alumno. */
 export async function loadLessons(
@@ -109,6 +111,7 @@ type RawLesson = {
     billing_mode: BillingMode
     preferred_payment_method: PaymentMethod | null
     color: string | null
+    school_town: string | null
   } | null
 }
 
@@ -232,7 +235,7 @@ export async function loadPackageRemaining(ctx: AdminContext, studentIds: string
 export async function loadActiveStudents(ctx: AdminContext) {
   const { data } = await ctx.supabase
     .from('students')
-    .select('id, first_name, last_name, default_price_cents, default_duration_min, meeting_url, email, status, color')
+    .select('id, first_name, last_name, default_price_cents, default_duration_min, meeting_url, email, status, color, school_town')
     .eq('workspace_id', ctx.workspaceId)
     .neq('status', 'archived')
     .order('first_name')

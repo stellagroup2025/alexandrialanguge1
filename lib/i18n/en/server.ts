@@ -19,6 +19,7 @@ export const server: Record<string, string> = {
   // Alumnos (app/admin/actions/students.ts)
   'El nombre es obligatorio': 'The name is required',
   'Email no válido': 'Invalid email',
+  'El email es obligatorio (del alumno o de la familia).': 'The email is required (the student’s or the family’s).',
   'Elige al menos un día': 'Choose at least one day',
   'Teléfono no válido. Usa el formato +34 600 000 000.': 'Invalid phone number. Use the format +34 600 000 000.',
   'Teléfono del responsable no válido.': "Invalid phone number for the payer.",

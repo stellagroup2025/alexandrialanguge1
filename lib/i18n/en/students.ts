@@ -120,6 +120,11 @@ export const students: Record<string, string> = {
   'Teléfono (WhatsApp)': 'Phone (WhatsApp)',
   'Con prefijo si no es de España: +44…': 'With country code if not Spanish: +44…',
   'Email (opcional)': 'Email (optional)',
+  'Email (alumno o familia) *': 'Email (student or family) *',
+  'Municipio del colegio': 'Town of the school',
+  'Para avisarte de sus días sin cole, también de las fiestas locales.': 'To warn you about their days without school, local holidays included.',
+  'Se avisará de los días sin cole de toda la Comunidad; las fiestas locales de este municipio aún no están.':
+    'You will be warned about region-wide days without school; this town’s local holidays are not included yet.',
   Nivel: 'Level',
   'Duración (min)': 'Duration (min)',
   'Tarifa por clase': 'Rate per lesson',
