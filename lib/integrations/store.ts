@@ -28,6 +28,8 @@ export async function saveConnection(
   connectedBy: string,
   tokens: OAuthTokens,
 ) {
+  // Se cifra antes de escribir nada: si falla, no queda una conexión sin tokens.
+  const ciphertext = encryptJson(tokens, tokenKey())
   const db = createAdminClient()
   const { error } = await db.from('video_connections').upsert(
     {
@@ -46,7 +48,7 @@ export async function saveConnection(
     {
       workspace_id: workspaceId,
       provider,
-      token_ciphertext: encryptJson(tokens, tokenKey()),
+      token_ciphertext: ciphertext,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'workspace_id,provider' },
