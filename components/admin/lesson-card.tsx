@@ -44,6 +44,7 @@ import { CONFIRMATION_LABEL, studentName } from '@/lib/admin/labels'
 import { lessonPaymentState, lessonStatusState, type Tone } from '@/lib/admin/lesson-logic'
 import { formatCents } from '@/lib/admin/money'
 import { formatDateNumeric, formatDayLong, formatTime, zonedParts } from '@/lib/admin/dates'
+import { schoolDayOff } from '@/lib/admin/school-calendar'
 import type { LessonView } from '@/lib/admin/queries'
 import type { T } from '@/lib/i18n/core'
 import type { Attendance } from '@/lib/integrations/attendance'
@@ -113,6 +114,11 @@ export function LessonCard({
   const isDone = lesson.status === 'completed'
   const owes = isDone && lesson.charge && lesson.charge.open_cents > 0
   const parts = zonedParts(lesson.starts_at, tz)
+  // Ese día los alumnos no tienen cole: es fácil que la cancelen (sólo informa).
+  const school = lesson.status === 'scheduled' ? schoolDayOff(parts.date) : null
+  const schoolPill = school && (
+    <StatusPill tone='warning'>{t('Sin cole ({reason}): puede que cancelen', { reason: t(school.label) })}</StatusPill>
+  )
 
   const waVars = {
     nombre: s.first_name,
@@ -397,6 +403,7 @@ export function LessonCard({
               {lesson.attendance && (
                 <StatusPill tone={ATTENDANCE_TONE[lesson.attendance.state]}>{attendanceText(lesson.attendance, t)}</StatusPill>
               )}
+              {schoolPill}
             </div>
           </div>
           <div className={row}>
@@ -514,6 +521,7 @@ export function LessonCard({
             {lesson.attendance && (
               <StatusPill tone={ATTENDANCE_TONE[lesson.attendance.state]}>{attendanceText(lesson.attendance, t)}</StatusPill>
             )}
+            {schoolPill}
             {s.balance_cents > 0 && !compact && (
               <StatusPill tone='warning'>{t('Debe {amount}', { amount: formatCents(s.balance_cents) })}</StatusPill>
             )}
