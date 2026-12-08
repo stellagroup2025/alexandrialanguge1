@@ -1246,6 +1246,7 @@ export type Database = {
             | Database["public"]["Enums"]["payment_method"]
             | null
           private_notes: string | null
+          school_town: string | null
           status: Database["public"]["Enums"]["student_status"]
           teacher_id: string | null
           updated_at: string
@@ -1279,6 +1280,7 @@ export type Database = {
             | Database["public"]["Enums"]["payment_method"]
             | null
           private_notes?: string | null
+          school_town?: string | null
           status?: Database["public"]["Enums"]["student_status"]
           teacher_id?: string | null
           updated_at?: string
@@ -1312,6 +1314,7 @@ export type Database = {
             | Database["public"]["Enums"]["payment_method"]
             | null
           private_notes?: string | null
+          school_town?: string | null
           status?: Database["public"]["Enums"]["student_status"]
           teacher_id?: string | null
           updated_at?: string

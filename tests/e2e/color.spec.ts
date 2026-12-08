@@ -20,6 +20,8 @@ test('cada alumno tiene su color en el calendario y se puede cambiar', async ({ 
   const form = page.getByRole('dialog', { name: 'Editar alumno' })
   const target = before === 'violet-200' ? { name: 'Rosa', cls: /\bbg-rose-200\b/ } : { name: 'Violeta', cls: /\bbg-violet-200\b/ }
   await form.getByRole('button', { name: target.name, exact: true }).click()
+  // El alumno del seed no tiene email y ahora es obligatorio: se pide al editar.
+  await form.getByLabel('Email (alumno o familia) *').fill('luis@example.com')
   await form.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(form).toBeHidden()
 
@@ -33,6 +35,7 @@ test('un alumno nuevo recibe un color que no tiene ningún otro', async ({ page 
   const form = page.getByRole('dialog', { name: 'Nuevo alumno' })
   await form.getByLabel('Nombre *').fill('Colorín')
   await form.getByLabel('Apellidos').fill('Nuevo')
+  await form.getByLabel('Email (alumno o familia) *').fill('colorin@example.com')
   await form.getByRole('button', { name: 'Crear alumno' }).click()
   await expect(page).toHaveURL(/\/admin\?alumno=/)
 

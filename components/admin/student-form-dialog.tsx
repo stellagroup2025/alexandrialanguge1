@@ -20,6 +20,7 @@ import { startNavigation } from './navigation-progress'
 import { usePanelLinks } from './panel-sheet'
 import { useAdminData } from './admin-data'
 import { useI18n } from './i18n'
+import { DEFAULT_SCHOOL_TOWN, hasLocalHolidays } from '@/lib/admin/school-calendar'
 
 export type StudentFormValues = {
   id?: string
@@ -42,6 +43,8 @@ export type StudentFormValues = {
   payer_phone: string | null
   /** Profesor/a del alumno. Sólo lo eligen la cuenta maestra y la gerencia. */
   teacher_id?: string | null
+  /** Municipio del colegio (fiestas locales). Si no viene, Madrid. */
+  school_town?: string | null
 }
 
 export function StudentFormDialog({
@@ -86,7 +89,7 @@ export function StudentFormDialog({
 
   useEffect(() => {
     if (open) {
-      setV(initial ?? blank(defaults, defaultTeacher))
+      setV(initial ? { school_town: DEFAULT_SCHOOL_TOWN, ...initial } : blank(defaults, defaultTeacher))
       setWithSchedule(!!slot)
       const d = slot?.date ?? todayIso(timezone)
       setStartsOn(d)
@@ -121,6 +124,7 @@ export function StudentFormDialog({
           privateNotes: v.private_notes,
           payerName: v.payer_name,
           payerPhone: v.payer_phone,
+          schoolTown: v.school_town ?? null,
           ...(pickTeacher ? { teacherId: v.teacher_id ?? null } : {}),
           schedule:
             !isEdit && withSchedule && freq !== 'once'
@@ -194,8 +198,19 @@ export function StudentFormDialog({
           <Field label='Teléfono (WhatsApp)' htmlFor='st-phone' hint='Con prefijo si no es de España: +44…'>
             <Input id='st-phone' type='tel' inputMode='tel' value={v.phone ?? ''} onChange={(e) => set('phone', e.target.value || null)} className='h-11' placeholder='600 000 000' />
           </Field>
-          <Field label='Email (opcional)' htmlFor='st-email'>
-            <Input id='st-email' type='email' value={v.email ?? ''} onChange={(e) => set('email', e.target.value || null)} className='h-11' />
+          <Field label='Email (alumno o familia) *' htmlFor='st-email'>
+            <Input id='st-email' type='email' required value={v.email ?? ''} onChange={(e) => set('email', e.target.value || null)} className='h-11' maxLength={200} />
+          </Field>
+          <Field
+            label='Municipio del colegio'
+            htmlFor='st-town'
+            hint={
+              hasLocalHolidays(v.school_town)
+                ? 'Para avisarte de sus días sin cole, también de las fiestas locales.'
+                : 'Se avisará de los días sin cole de toda la Comunidad; las fiestas locales de este municipio aún no están.'
+            }
+          >
+            <Input id='st-town' value={v.school_town ?? ''} onChange={(e) => set('school_town', e.target.value || null)} className='h-11' maxLength={80} placeholder={DEFAULT_SCHOOL_TOWN} />
           </Field>
         </div>
 
@@ -364,5 +379,6 @@ function blank(defaults: { priceCents: number; durationMin: number }, teacherId:
     private_notes: null,
     payer_name: null,
     payer_phone: null,
+    school_town: DEFAULT_SCHOOL_TOWN,
   }
 }

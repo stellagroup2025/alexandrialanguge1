@@ -115,7 +115,7 @@ export function LessonCard({
   const owes = isDone && lesson.charge && lesson.charge.open_cents > 0
   const parts = zonedParts(lesson.starts_at, tz)
   // Ese día los alumnos no tienen cole: es fácil que la cancelen (sólo informa).
-  const school = lesson.status === 'scheduled' ? schoolDayOff(parts.date) : null
+  const school = lesson.status === 'scheduled' ? schoolDayOff(parts.date, s.school_town) : null
   const schoolPill = school && (
     <StatusPill tone='warning'>{t('Sin cole ({reason}): puede que cancelen', { reason: t(school.label) })}</StatusPill>
   )
