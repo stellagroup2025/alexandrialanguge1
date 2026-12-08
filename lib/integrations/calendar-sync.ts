@@ -5,7 +5,7 @@ import { addDays, todayIso, zonedToUtc } from '@/lib/admin/dates'
 import { redactForLog } from '@/lib/admin/errors'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getSiteUrl } from '@/lib/supabase/env'
-import { IntegrationError, missingEnv, providerCredentials, type OAuthTokens } from './config'
+import { IntegrationError, isValidTokenKey, missingEnv, providerCredentials, type OAuthTokens } from './config'
 import { decryptJson, encryptJson } from './crypto'
 import { googleRefresh, googleRevoke } from './google'
 import {
@@ -36,8 +36,9 @@ export function calendarMissingEnv() {
 
 function tokenKey() {
   const key = process.env.VIDEO_TOKEN_KEY
-  if (!key) throw new IntegrationError('Falta VIDEO_TOKEN_KEY en el servidor.', 'not_configured')
-  return key
+  if (!isValidTokenKey(key))
+    throw new IntegrationError('VIDEO_TOKEN_KEY falta o no es válida en el servidor (debe ser de 32 bytes en base64).', 'not_configured')
+  return key.trim()
 }
 
 // Conexión y tokens -------------------------------------------------------------------
@@ -48,6 +49,8 @@ export async function saveCalendarConnection(
   account: { accountId: string; email: string | null },
   tokens: OAuthTokens,
 ) {
+  // Se cifra antes de escribir nada: si falla, no queda una conexión sin tokens.
+  const ciphertext = encryptJson(tokens, tokenKey())
   const db = createAdminClient()
   const { error } = await db.from('calendar_connections').upsert(
     {
@@ -63,7 +66,7 @@ export async function saveCalendarConnection(
   )
   if (error) throw new Error(error.message)
   const { error: e2 } = await db.from('calendar_credentials').upsert(
-    { workspace_id: workspaceId, user_id: userId, token_ciphertext: encryptJson(tokens, tokenKey()), updated_at: new Date().toISOString() },
+    { workspace_id: workspaceId, user_id: userId, token_ciphertext: ciphertext, updated_at: new Date().toISOString() },
     { onConflict: 'workspace_id,user_id' },
   )
   if (e2) throw new Error(e2.message)
@@ -189,6 +192,8 @@ export async function disconnectCalendar(workspaceId: string, userId: string) {
 
 // Estado para Ajustes ---------------------------------------------------------------
 
+const INCOMPLETE = 'La conexión no se completó. Vuelve a conectar.'
+
 export type CalendarConnectionStatus = {
   userId: string
   name: string
@@ -214,7 +219,7 @@ export async function loadCalendarStatus(ctx: AdminContext): Promise<CalendarSta
   const missing = calendarMissingEnv()
   const { data, error } = await ctx.supabase
     .from('calendar_connections')
-    .select('user_id, account_email, connected_at, last_error, sync_error, last_sync_at, reminder_min')
+    .select('user_id, account_email, connected_at, last_error, sync_error, last_sync_at, reminder_min, calendar_id')
     .eq('workspace_id', ctx.workspaceId)
     .order('connected_at')
   if (error) throw new Error(error.message)
@@ -240,8 +245,9 @@ export async function loadCalendarStatus(ctx: AdminContext): Promise<CalendarSta
     userId: c.user_id,
     name: names.get(c.user_id)?.name ?? '',
     email: c.account_email,
-    status: c.last_error ? 'error' : 'conectado',
-    lastError: c.last_error,
+    // Sin calendario «Clases» la conexión no llegó a completarse.
+    status: c.last_error || !c.calendar_id ? 'error' : 'conectado',
+    lastError: c.last_error ?? (c.calendar_id ? null : INCOMPLETE),
     syncError: c.sync_error,
     lastSyncAt: c.last_sync_at,
     reminderMin: c.reminder_min,

@@ -55,7 +55,9 @@ export const server: Record<string, string> = {
   'Primero conecta la cuenta de {provider}.': 'Connect the {provider} account first.',
   '{provider} no está configurado.': '{provider} is not set up.',
   'Este alumno ya tiene una sala creada.': 'This student already has a room.',
-  'Falta VIDEO_TOKEN_KEY en el servidor.': 'VIDEO_TOKEN_KEY is missing on the server.',
+  'VIDEO_TOKEN_KEY falta o no es válida en el servidor (debe ser de 32 bytes en base64).':
+    'VIDEO_TOKEN_KEY is missing or invalid on the server (it must be 32 bytes in base64).',
+  'La conexión no se completó. Vuelve a conectar.': 'The connection was not completed. Connect again.',
   'La integración no está configurada en el servidor.': 'The integration is not set up on the server.',
   'No hay ninguna cuenta conectada. Conéctala en Ajustes.': 'No account is connected. Connect it in Settings.',
   'La sesión con la cuenta ha caducado. Vuelve a conectarla en Ajustes.':

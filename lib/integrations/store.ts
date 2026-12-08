@@ -1,7 +1,7 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { redactForLog } from '@/lib/admin/errors'
-import { IntegrationError, providerCredentials, type OAuthTokens, type VideoProvider } from './config'
+import { IntegrationError, isValidTokenKey, providerCredentials, type OAuthTokens, type VideoProvider } from './config'
 import { decryptJson, encryptJson } from './crypto'
 import { googleRefresh, googleRevoke } from './google'
 import { zoomRefresh, zoomRevoke } from './zoom'
@@ -10,8 +10,9 @@ import { zoomRefresh, zoomRevoke } from './zoom'
 
 function tokenKey() {
   const key = process.env.VIDEO_TOKEN_KEY
-  if (!key) throw new IntegrationError('Falta VIDEO_TOKEN_KEY en el servidor.', 'not_configured')
-  return key
+  if (!isValidTokenKey(key))
+    throw new IntegrationError('VIDEO_TOKEN_KEY falta o no es válida en el servidor (debe ser de 32 bytes en base64).', 'not_configured')
+  return key.trim()
 }
 
 function creds(provider: VideoProvider) {
