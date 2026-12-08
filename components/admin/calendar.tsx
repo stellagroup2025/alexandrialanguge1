@@ -20,6 +20,7 @@ import {
   weekdays,
   zonedParts,
 } from '@/lib/admin/dates'
+import { schoolDayOff } from '@/lib/admin/school-calendar'
 import { lessonPaymentState, lessonStatusState } from '@/lib/admin/lesson-logic'
 import { formatCents } from '@/lib/admin/money'
 import { studentName } from '@/lib/admin/labels'
@@ -674,6 +675,7 @@ function TimeGrid({
           <div />
           {days.map((d) => {
             const off = offOn(d)
+            const school = schoolDayOff(d)
             return (
               <div key={d} className='min-w-0 border-l px-1 pb-1.5 pt-2 text-center'>
                 <p className={cn('text-[11px] font-medium uppercase tracking-wide text-muted-foreground', d === today && 'text-primary')}>{formatWeekdayShort(d, lang)}</p>
@@ -687,6 +689,12 @@ function TimeGrid({
                 </p>
                 {/* Día no laborable: como un evento de todo el día. */}
                 {off && <p className='mt-1 truncate rounded bg-sky-700 px-1.5 py-0.5 text-left text-[11px] font-medium text-white'>{off.reason}</p>}
+                {/* Sin cole: aviso de que es fácil que cancelen. */}
+                {school && (
+                  <p className='mt-1 truncate rounded bg-violet-100 px-1.5 py-0.5 text-left text-[11px] font-medium text-violet-900' title={t('Sin cole: {reason}', { reason: t(school.label) })}>
+                    {t(school.label)}
+                  </p>
+                )}
               </div>
             )
           })}
@@ -694,6 +702,11 @@ function TimeGrid({
       )}
       {!multi && offOn(days[0]) && (
         <p className='border-b bg-sky-50 px-3 py-1.5 text-sm text-sky-900'>{t('No laborable: {reason}', { reason: offOn(days[0])!.reason })}</p>
+      )}
+      {!multi && schoolDayOff(days[0]) && (
+        <p className='border-b bg-violet-50 px-3 py-1.5 text-sm text-violet-900'>
+          {t('Sin cole: {reason}. Es fácil que cancelen.', { reason: t(schoolDayOff(days[0])!.label) })}
+        </p>
       )}
       <div className='grid relative' style={{ gridTemplateColumns: `${multi ? '3.5rem' : '3rem'} repeat(${days.length}, minmax(0, 1fr))` }}>
         <div className='relative' style={{ height }}>
@@ -808,6 +821,7 @@ function WeekList({
             <h2 className={cn('mb-1 text-sm font-semibold first-letter:uppercase', d === today ? 'text-primary' : 'text-muted-foreground')}>
               {formatDayLong(d, lang)}
               {offOn(d) && <span className='ml-1 font-normal text-sky-800'>· {offOn(d)!.reason}</span>}
+              {schoolDayOff(d) && <span className='ml-1 font-normal text-violet-800'>· {t('Sin cole · {reason}', { reason: t(schoolDayOff(d)!.label) })}</span>}
             </h2>
             {ls.length === 0 ? (
               <p className='text-xs text-muted-foreground'>{t('Sin clases')}</p>
@@ -875,6 +889,7 @@ function MonthGrid({
         {days.map((d) => {
           const ls = (byDay.get(d) ?? []).filter((l) => l.status !== 'cancelled')
           const pending = ls.filter((l) => ['pending', 'unfinished'].includes(itemLook(l, t).state)).length
+          const school = schoolDayOff(d)
           return (
             <div
               key={d}
@@ -883,6 +898,7 @@ function MonthGrid({
                 d.startsWith(month) ? 'bg-white' : 'bg-transparent opacity-50',
                 d === today && 'border-primary ring-1 ring-primary',
                 offOn(d) && 'bg-sky-50',
+                !offOn(d) && school && d.startsWith(month) && 'bg-violet-50',
               )}
             >
               {/* Toda la casilla lleva al día; las clases, encima, abren su tarjeta. */}
@@ -893,6 +909,11 @@ function MonthGrid({
                 className='absolute inset-0 rounded-lg'
               />
               <span className='font-semibold'>{Number(d.slice(8))}</span>
+              {school && (
+                <span className='hidden truncate text-[10px] leading-tight text-violet-800 sm:block' title={t('Sin cole: {reason}', { reason: t(school.label) })}>
+                  {t(school.label)}
+                </span>
+              )}
               {ls.length > 0 && (
                 <>
                   {/* Móvil: sólo el número. Ordenador: hora y alumno de cada clase. */}
